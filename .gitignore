@@ -1,0 +1,36 @@
+# Dependencies
+node_modules
+functions/node_modules
+
+# Builds
+dist
+dist-ssr
+functions/lib
+*.tsbuildinfo
+
+# Local env & secrets
+.env
+.env.example
+.env.*
+.env.local
+.env.*.local
+functions/.env
+functions/.env.local
+functions/.secret.local
+.firebaserc
+
+# Logs & caches
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+coverage
+playwright-report
+test-results
+.vite
+
+# OS
+.DS_Store
+Thumbs.db

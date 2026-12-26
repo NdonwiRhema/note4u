@@ -1,0 +1,48 @@
+:root {
+  /* Brand palette — warm editorial paper & polished wood */
+  --color-paper: #f6f0e6;
+  --color-ivory: #fbf8f2;
+  --color-ink: #211d1b;
+  --color-ink-soft: #3a332e;
+  --color-muted: #77695c;
+  --color-wood: #5a3523;
+  --color-wood-deep: #3c2216;
+  --color-amber: #b8793d;
+  --color-amber-hover: #9f652e;
+  --color-amber-soft: rgba(184, 121, 61, 0.14);
+  --color-border: #e5dccf;
+  --color-border-strong: #d3c6b4;
+  --color-bg-muted: #eee7dc;
+
+  /* Semantic feedback */
+  --color-success: #2f6b4f;
+  --color-success-bg: #ecf4ef;
+  --color-warning: #8f5b1e;
+  --color-warning-bg: #f8efe2;
+  --color-danger: #9c342b;
+  --color-danger-bg: #f9ebe9;
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-handwriting-kalam: 'Kalam', 'Caveat', cursive;
+  --font-handwriting-caveat: 'Caveat', 'Kalam', cursive;
+  --font-handwriting-patrick: 'Patrick Hand', 'Kalam', cursive;
+
+  /* Elevation & shadows */
+  --shadow-xs: 0 1px 2px rgba(33, 29, 27, 0.05);
+  --shadow-sm: 0 4px 12px rgba(33, 29, 27, 0.06);
+  --shadow-md: 0 12px 28px rgba(33, 29, 27, 0.09);
+  --shadow-lg: 0 22px 54px rgba(33, 29, 27, 0.16);
+  --shadow-paper: 0 18px 42px rgba(24, 12, 6, 0.42), 0 3px 8px rgba(24, 12, 6, 0.28);
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* Spacing helpers */
+  --container-max: 1160px;
+}

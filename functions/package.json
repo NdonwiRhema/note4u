@@ -1,0 +1,32 @@
+{
+  "name": "note-you-deserve-functions",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Firebase Cloud Functions v2 backend for Note You Deserve",
+  "main": "lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "build:watch": "tsc --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "serve": "npm run build && firebase emulators:start --only functions",
+    "deploy": "npm run build && firebase deploy --only functions"
+  },
+  "dependencies": {
+    "@google/genai": "^3.12.0",
+    "@polar-sh/sdk": "^1.9.0",
+    "firebase-admin": "^14.7.0",
+    "firebase-functions": "^7.4.1",
+    "note-you-deserve": "file:..",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.9"
+  }
+}

@@ -1,0 +1,119 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+@theme inline {
+  --color-paper: var(--color-paper);
+  --color-ivory: var(--color-ivory);
+  --color-ink: var(--color-ink);
+  --color-ink-soft: var(--color-ink-soft);
+  --color-muted: var(--color-muted);
+  --color-wood: var(--color-wood);
+  --color-wood-deep: var(--color-wood-deep);
+  --color-amber: var(--color-amber);
+  --color-amber-hover: var(--color-amber-hover);
+  --color-border: var(--color-border);
+  --color-border-strong: var(--color-border-strong);
+  --color-bg-muted: var(--color-bg-muted);
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+}
+
+@layer base {
+  html {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background-color: var(--color-amber-soft);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-amber);
+    outline-offset: 2px;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-handwriting-kalam {
+  font-family: var(--font-handwriting-kalam);
+}
+
+.font-handwriting-caveat {
+  font-family: var(--font-handwriting-caveat);
+}
+
+.font-handwriting-patrick {
+  font-family: var(--font-handwriting-patrick);
+}
+
+/* Tactile paper grain overlay for preview frames without external images */
+.paper-surface {
+  background-color: #f8f2e7;
+  background-image:
+    radial-gradient(rgba(90, 53, 35, 0.035) 1px, transparent 0),
+    radial-gradient(rgba(184, 121, 61, 0.03) 1px, transparent 0),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.65) 0%, rgba(242, 233, 217, 0.45) 100%);
+  background-size:
+    22px 22px,
+    31px 31px,
+    100% 100%;
+  background-position:
+    0 0,
+    11px 14px,
+    0 0;
+}
+
+.wood-surface {
+  background-color: #4d2c1c;
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(235, 190, 130, 0.22), transparent 52%),
+    linear-gradient(135deg, rgba(18, 8, 3, 0.16) 0%, rgba(18, 8, 3, 0.46) 100%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 224, 190, 0.03) 0px,
+      rgba(255, 224, 190, 0.03) 2px,
+      rgba(22, 10, 4, 0.08) 2px,
+      rgba(22, 10, 4, 0.08) 7px,
+      rgba(120, 70, 42, 0.05) 7px,
+      rgba(120, 70, 42, 0.05) 14px
+    );
+}
+
+.safe-pb {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.safe-pt {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

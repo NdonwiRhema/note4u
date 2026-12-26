@@ -1,0 +1,23 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Generated final note images — owner read-only.
+    // All writes are executed by Cloud Functions using Firebase Admin SDK.
+    match /users/{uid}/notes/{fileName} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Cached blank background templates — authenticated read-only, server writes.
+    match /backgrounds/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    // Default deny.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
