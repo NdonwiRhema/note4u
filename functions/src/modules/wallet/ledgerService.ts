@@ -2,6 +2,7 @@ import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { db } from '../../shared/firebaseAdmin';
 
 export type LedgerEntryType =
+  | 'signup_bonus'
   | 'purchase'
   | 'reservation'
   | 'generation_charge'

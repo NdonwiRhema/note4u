@@ -7,7 +7,7 @@ import { useTokenTransactions } from '@/features/wallet/hooks/useWalletData';
 import { TokenTransactionList } from '@/features/wallet/components/TokenTransactionList';
 import { TierCard } from '@/features/billing/components/TierCard';
 import { createPolarCheckoutSession } from '@/features/billing/services/billingService';
-import { ACTIVE_PRODUCTS } from '@/lib/config/products';
+import { ACTIVE_PRODUCTS, PRODUCT_CATALOG } from '@/lib/config/products';
 import { formatTokenCount } from '@/lib/helpers/format';
 
 export function WalletPage() {
@@ -15,6 +15,7 @@ export function WalletPage() {
   const { pushToast } = useToast();
   const { data: transactions = [], isLoading } = useTokenTransactions(user?.uid);
   const [checkoutLoadingId, setCheckoutLoadingId] = useState<string | null>(null);
+  const latestPack = PRODUCT_CATALOG.find((product) => product.id === profile?.activeProductId);
 
   const handleCheckout = async (productId: string) => {
     setCheckoutLoadingId(productId);
@@ -50,8 +51,8 @@ export function WalletPage() {
             </h1>
           </div>
           <p className="text-sm text-muted">
-            Current tier:{' '}
-            <span className="font-medium text-ink capitalize">{profile?.tierId ?? 'free'}</span>
+            Latest pack:{' '}
+            <span className="font-medium text-ink">{latestPack?.name ?? 'None yet'}</span>
             {profile?.subscriptionStatus && profile.subscriptionStatus !== 'none' && (
               <>
                 {' '}
@@ -72,18 +73,16 @@ export function WalletPage() {
       {/* Plans & Token Packs */}
       <section className="space-y-4">
         <div className="space-y-1">
-          <h2 className="font-display text-3xl font-medium text-ink">Token packs & plans</h2>
+          <h2 className="font-display text-3xl font-medium text-ink">Credit packs</h2>
           <p className="text-sm text-muted">
-            Choose a one-time pack or a recurring monthly allowance. Replace placeholder prices
-            once Polar products are connected.
+            Both packs are one-time purchases. Buy again whenever you want to refill your credits.
           </p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2">
           {ACTIVE_PRODUCTS.map((product) => (
             <TierCard
               key={product.id}
               product={product}
-              isCurrentTier={profile?.tierId === product.tierId && profile.subscriptionStatus === 'active'}
               loading={checkoutLoadingId === product.id}
               onSelect={(id) => void handleCheckout(id)}
             />

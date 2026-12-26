@@ -6,12 +6,11 @@ import { cn } from '@/lib/utils/cn';
 
 export interface TierCardProps {
   product: ProductCatalogItem;
-  isCurrentTier?: boolean;
   loading?: boolean;
   onSelect: (productId: string) => void;
 }
 
-export function TierCard({ product, isCurrentTier, loading, onSelect }: TierCardProps) {
+export function TierCard({ product, loading, onSelect }: TierCardProps) {
   return (
     <div
       className={cn(
@@ -22,8 +21,7 @@ export function TierCard({ product, isCurrentTier, loading, onSelect }: TierCard
       <div className="flex items-start justify-between gap-2">
         <h3 className="font-display text-2xl font-medium text-ink">{product.name}</h3>
         <div className="flex items-center gap-1.5">
-          {isCurrentTier && <Badge tone="success">Current</Badge>}
-          {!isCurrentTier && product.featured && <Badge tone="amber">Popular</Badge>}
+          {product.featured && <Badge tone="amber">Popular</Badge>}
         </div>
       </div>
 
@@ -32,7 +30,8 @@ export function TierCard({ product, isCurrentTier, loading, onSelect }: TierCard
       </p>
 
       <div className="mt-4 border-y border-border py-3.5">
-        <p className="font-display text-3xl font-medium text-ink">{product.displayPriceLabel}</p>
+        <p className="font-display text-xl font-medium text-ink">{product.displayPriceLabel}</p>
+        <p className="mt-1 text-xs text-muted">{product.regionalPriceLabel}</p>
         <p className="mt-1 text-xs font-medium text-wood">{product.tokenGrantLabel}</p>
       </div>
 
@@ -53,7 +52,7 @@ export function TierCard({ product, isCurrentTier, loading, onSelect }: TierCard
         className="mt-5"
         onClick={() => onSelect(product.id)}
       >
-        {product.productType === 'one_time' ? 'Buy token pack' : 'Continue with plan'}
+        Buy credits
       </Button>
     </div>
   );

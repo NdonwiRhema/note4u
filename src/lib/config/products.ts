@@ -1,4 +1,4 @@
-export type ProductTierId = 'starter' | 'creator' | 'plus' | 'studio';
+export type ProductTierId = 'starter' | 'creator';
 export type ProductType = 'one_time' | 'subscription';
 export type GrantCadence = 'once' | 'monthly';
 
@@ -11,6 +11,7 @@ export interface ProductCatalogItem {
   grantCadence: GrantCadence;
   tokenGrantLabel: string;
   displayPriceLabel: string;
+  regionalPriceLabel: string;
   currency: string;
   isPlaceholderPricing: boolean;
   featured?: boolean;
@@ -19,83 +20,47 @@ export interface ProductCatalogItem {
 }
 
 /**
- * Public display catalog for token packs and subscriptions.
- * Authoritative Polar product IDs, prices, and token grants are enforced strictly
- * on the server in `functions/src/config/products.ts`.
- * Replace placeholder pricing labels once Polar products are finalized.
+ * Public display catalog for repeatable one-time token packs.
+ * Authoritative Polar product IDs and token grants are enforced on the server.
  */
 export const PRODUCT_CATALOG: readonly ProductCatalogItem[] = [
   {
-    id: 'tier_starter_pack',
+    id: 'tier_starter_50_pack',
     tierId: 'starter',
     name: 'Starter Pack',
-    description: 'A single-purchase pack for sharing a few heartfelt notes this season.',
+    description: 'A repeatable one-time pack for sharing heartfelt notes.',
     productType: 'one_time',
     grantCadence: 'once',
-    tokenGrantLabel: '5 note tokens (placeholder)',
-    displayPriceLabel: '$—',
-    currency: 'USD',
-    isPlaceholderPricing: true,
+    tokenGrantLabel: '50 note credits per purchase',
+    displayPriceLabel: '$10 / €10 / £10',
+    regionalPriceLabel: '₹149 in India · currency localized at checkout',
+    currency: 'USD/EUR/GBP/INR',
+    isPlaceholderPricing: false,
     active: true,
     highlights: [
-      'One-time purchase, no renewal',
+      'One-time purchase; buy again to refill',
       'High-res 1600×1600 PNG exports',
       'Exact handwritten text fidelity',
     ],
   },
   {
-    id: 'tier_creator_monthly',
+    id: 'tier_creator_500_pack',
     tierId: 'creator',
-    name: 'Creator',
-    description: 'For sending thoughtful notes across birthdays, milestones, and holidays.',
-    productType: 'subscription',
-    grantCadence: 'monthly',
-    tokenGrantLabel: '15 tokens / month (placeholder)',
-    displayPriceLabel: '$— / mo',
-    currency: 'USD',
-    isPlaceholderPricing: true,
+    name: 'Creator Pack',
+    description: 'A larger repeatable pack for frequent note creation.',
+    productType: 'one_time',
+    grantCadence: 'once',
+    tokenGrantLabel: '500 note credits per purchase',
+    displayPriceLabel: '$25 / €25 / £25',
+    regionalPriceLabel: '₹399 in India · currency localized at checkout',
+    currency: 'USD/EUR/GBP/INR',
+    isPlaceholderPricing: false,
     featured: true,
     active: true,
     highlights: [
-      'Monthly token allowance via Polar',
+      'One-time purchase; buy again to refill',
       'All paper & handwriting styles',
-      'Cancel anytime from billing',
-    ],
-  },
-  {
-    id: 'tier_plus_monthly',
-    tierId: 'plus',
-    name: 'Plus',
-    description: 'Generous monthly allowance for close circles, communities, and teams.',
-    productType: 'subscription',
-    grantCadence: 'monthly',
-    tokenGrantLabel: '40 tokens / month (placeholder)',
-    displayPriceLabel: '$— / mo',
-    currency: 'USD',
-    isPlaceholderPricing: true,
-    active: true,
-    highlights: [
-      'Larger monthly token allowance',
-      'Priority background generation',
-      'Saved note archive & re-downloads',
-    ],
-  },
-  {
-    id: 'tier_studio_monthly',
-    tierId: 'studio',
-    name: 'Studio',
-    description: 'Built for studios, hosts, and small brands crafting personal keepsakes.',
-    productType: 'subscription',
-    grantCadence: 'monthly',
-    tokenGrantLabel: '100 tokens / month (placeholder)',
-    displayPriceLabel: '$— / mo',
-    currency: 'USD',
-    isPlaceholderPricing: true,
-    active: true,
-    highlights: [
-      'Highest monthly token allowance',
-      'Full commercial-safe font rendering',
-      'Dedicated audit ledger history',
+      'More credits for frequent note creation',
     ],
   },
 ] as const;

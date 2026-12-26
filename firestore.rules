@@ -10,12 +10,50 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    function isSignupPair(uid) {
+      let profile = getAfter(/databases/$(database)/documents/users/$(uid));
+      let bonus = getAfter(/databases/$(database)/documents/users/$(uid)/tokenTransactions/signup_bonus);
+      return profile.data.uid == uid
+        && profile.data.tokenBalance == 5
+        && bonus.data.type == 'signup_bonus'
+        && bonus.data.amount == 5
+        && bonus.data.balanceAfter == 5
+        && bonus.data.referenceId == 'signup_bonus'
+        && bonus.data.idempotencyKey == 'signup_bonus'
+        && bonus.data.createdAt == request.time;
+    }
+
     // User profile and server-managed entitlement summary.
     // Clients can read their own profile and update only safe display fields.
     // Token balance, subscription status, tier, and Polar IDs are strictly server-only.
     match /users/{uid} {
       allow read: if isOwner(uid);
-      allow create: if false;
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasAll([
+          'uid', 'displayName', 'email', 'photoURL', 'tokenBalance', 'reservedTokens',
+          'subscriptionStatus', 'polarCustomerId', 'activeProductId', 'activeSubscriptionId',
+          'tierId', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoURL', 'tokenBalance', 'reservedTokens',
+          'subscriptionStatus', 'polarCustomerId', 'activeProductId', 'activeSubscriptionId',
+          'tierId', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.uid == uid
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 80
+        && (request.resource.data.email == null || request.resource.data.email is string)
+        && (request.resource.data.photoURL == null || request.resource.data.photoURL is string)
+        && request.resource.data.tokenBalance == 5
+        && request.resource.data.reservedTokens == 0
+        && request.resource.data.subscriptionStatus == 'none'
+        && request.resource.data.polarCustomerId == null
+        && request.resource.data.activeProductId == null
+        && request.resource.data.activeSubscriptionId == null
+        && request.resource.data.tierId == 'free'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && isSignupPair(uid);
       allow update: if isOwner(uid)
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['displayName', 'updatedAt'])
@@ -26,7 +64,26 @@ service cloud.firestore {
       // Append-only token audit ledger — strictly server-controlled.
       match /tokenTransactions/{transactionId} {
         allow read: if isOwner(uid);
-        allow write: if false;
+        allow create: if isOwner(uid)
+          && transactionId == 'signup_bonus'
+          && request.resource.data.keys().hasAll([
+            'type', 'amount', 'balanceAfter', 'referenceId', 'idempotencyKey',
+            'createdAt', 'metadata'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'type', 'amount', 'balanceAfter', 'referenceId', 'idempotencyKey',
+            'createdAt', 'metadata'
+          ])
+          && request.resource.data.type == 'signup_bonus'
+          && request.resource.data.amount == 5
+          && request.resource.data.balanceAfter == 5
+          && request.resource.data.referenceId == 'signup_bonus'
+          && request.resource.data.idempotencyKey == 'signup_bonus'
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.metadata is map
+          && request.resource.data.metadata.size() == 0
+          && isSignupPair(uid);
+        allow update, delete: if false;
       }
 
       // Note generation records — owner may read or delete metadata;

@@ -3,7 +3,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { db, storage } from '../../shared/firebaseAdmin';
 import { SERVER_LIMITS } from '../../config/constants';
 import { SERVER_NOTE_TEMPLATES } from '../../config/templates';
-import { deriveGenerationId, sanitizeMultiLine, sanitizeSingleLine, shouldEnforceAppCheck, } from '../../shared/utils/ids';
+import { deriveGenerationId, sanitizeMultiLine, sanitizeSingleLine } from '../../shared/utils/ids';
 import { enforceRateLimit } from '../../shared/utils/rateLimit';
 import { logError, logInfo } from '../../shared/logging/safeLogger';
 import { reserveTokensForGeneration } from '../wallet/reserveTokens';
@@ -17,7 +17,6 @@ import { TextOverflowError } from './textLayoutService';
 
 export const generateNoteImage = onCall(
   {
-    enforceAppCheck: shouldEnforceAppCheck(),
     secrets: ["GEMINI_API_KEY",],
     memory: '1GiB',
     timeoutSeconds: 120,

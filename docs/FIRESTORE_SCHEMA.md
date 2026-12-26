@@ -3,15 +3,15 @@
 ## Collections
 
 ### `users/{uid}`
-Profile and server-managed entitlement summary. Created automatically via Auth trigger (`onUserCreated`) or idempotent profile bootstrap function (`ensureUserProfile`).
+Profile and server-managed entitlement summary. Created idempotently in the authenticated client flow on first sign-in; new users receive five signup tokens with a matching ledger entry in the same Firestore transaction. Firestore rules restrict client-created profiles to the fixed initial free tier and balance.
 
 | Field | Type | Mutability | Description |
 | --- | --- | --- | --- |
 | `uid` | `string` | Immutable | Firebase Auth UID |
-| `displayName` | `string` | Owner / Server | User display name (max 80 chars) |
-| `email` | `string \| null` | Server only | Email address from Auth |
-| `photoURL` | `string \| null` | Server only | Avatar URL from Auth |
-| `tokenBalance` | `number` | Server only | Non-negative integer spendable balance |
+| `displayName` | `string` | Initial client write / Owner / Server | User display name (max 80 chars) |
+| `email` | `string \| null` | Initial client write / Server | Email address from Auth |
+| `photoURL` | `string \| null` | Initial client write / Server | Avatar URL from Auth |
+| `tokenBalance` | `number` | Initial fixed client grant / Server | Non-negative integer spendable balance |
 | `reservedTokens` | `number` | Server only | Tokens currently held by in-flight generations |
 | `subscriptionStatus` | `'none' \| 'active' \| 'past_due' \| 'canceled' \| 'expired'` | Server only | Authoritative Polar subscription state |
 | `polarCustomerId` | `string \| null` | Server only | Polar customer identifier |
@@ -22,11 +22,11 @@ Profile and server-managed entitlement summary. Created automatically via Auth t
 | `updatedAt` | `Timestamp` | Owner / Server | Last update time |
 
 ### `users/{uid}/tokenTransactions/{transactionId}`
-Append-only audit ledger. **Strictly server-only writes.**
+Append-only audit ledger. Writes are server-only except the fixed five-token signup-bonus document, which is allowed only atomically with initial profile creation.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `type` | `'purchase' \| 'reservation' \| 'generation_charge' \| 'refund' \| 'admin_adjustment'` | Event category |
+| `type` | `'signup_bonus' \| 'purchase' \| 'reservation' \| 'generation_charge' \| 'refund' \| 'admin_adjustment'` | Event category; clients can only create the fixed signup bonus |
 | `amount` | `number` | Signed integer delta applied to `tokenBalance` (`0` for commit when already deducted at reservation) |
 | `balanceAfter` | `number` | Authoritative `tokenBalance` after this transaction |
 | `referenceId` | `string` | Generation ID, Polar order ID, or subscription invoice ID |

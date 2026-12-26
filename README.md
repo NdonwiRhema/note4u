@@ -8,11 +8,10 @@ A refined, responsive web application that helps a sender turn heartfelt thought
 
 ## Architecture Highlights
 
-- **Frontend (`src/`)**: Vite, React 19, TypeScript (strict), Tailwind CSS v4, Framer Motion, React Router, TanStack Query, React Hook Form + Zod, Lucide icons.
-- **Client AI (`firebase/ai`)**: Supported Firebase AI Logic client SDK backed by the Gemini Developer API with App Check attestation — no privileged Gemini API key in browser code.
+- **Frontend (`src/`)**: Vite, React 19, TypeScript (strict), Tailwind CSS v4, Framer Motion, React Router, TanStack Query, React Hook Form + Zod, Lucide icons. Signup atomically creates the Firestore profile and five-token welcome ledger entry in the authenticated client flow, guarded by Firestore rules.
+- **Client AI (`firebase/ai`)**: Supported Firebase AI Logic client SDK backed by the Gemini Developer API, without App Check — no privileged Gemini API key in browser code.
 - **Backend (`functions/`)**: Firebase Cloud Functions v2 (TypeScript) featuring:
-  - `ensureUserProfile` — idempotent profile bootstrap (read-only entitlements).
-  - `generateNoteImage` — Auth + App Check + rate limit + Zod + idempotent token **reserve → render → commit / refund** + blank background cache (Gemini image model with bundled fallback `functions/assets/blank-note-paper.jpg`) + deterministic **Sharp + SVG** exact text composition (1600×1600 sRGB PNG).
+  - `generateNoteImage` — Auth + rate limit + Zod + idempotent token **reserve → render → commit / refund** + blank background cache (Gemini image model with bundled fallback `functions/assets/blank-note-paper.jpg`) + deterministic **Sharp + SVG** exact text composition (1600×1600 sRGB PNG).
   - `reconcileStaleGenerations` — scheduled safety net refunding stuck reservations.
   - `createCheckout` — server-controlled Polar checkout session creation.
   - `polarWebhook` — signature-verified (`@polar-sh/sdk/2026-10` `webhooks.validateEvent` over `req.rawBody`), deduplicated Polar webhook fulfillment.
@@ -58,7 +57,7 @@ npm run emulators
 ## Required Production Credentials & Configuration
 
 Before deploying live, configure:
-1. **Firebase Project** (Blaze plan) with Auth (Google + Email/Password), Firestore, Storage, App Check (reCAPTCHA v3), and Firebase AI Logic enabled.
+1. **Firebase Project** (Blaze plan) with Auth (Google + Email/Password), Firestore, Storage, and Firebase AI Logic enabled.
 2. **Firebase Functions Secrets**:
    - `GEMINI_API_KEY` (for server-side blank paper background generation)
    - `POLAR_ACCESS_TOKEN`
@@ -66,9 +65,9 @@ Before deploying live, configure:
 3. **Firebase Functions Env Vars** (`functions/.env.<project-id>`):
    - `APP_URL`
    - `POLAR_ENVIRONMENT` (`sandbox` | `production`)
-   - `POLAR_PRODUCT_ID_STARTER`, `POLAR_PRODUCT_ID_CREATOR`, `POLAR_PRODUCT_ID_PLUS`, `POLAR_PRODUCT_ID_STUDIO`
-   - `ENFORCE_APP_CHECK=true`
-4. **Placeholder pricing**: Update display labels in `src/lib/config/products.ts` and authoritative token grants in `functions/src/config/products.ts` once your Polar products are finalized.
+   - `POLAR_PRODUCT_ID_STARTER_PACK`
+   - `POLAR_PRODUCT_ID_CREATOR_PACK`
+4. Create the two one-time Polar products with fixed prices in USD, EUR, GBP, and INR. Polar uses the buyer's location to select the currency; the Functions checkout forwards the buyer IP.
 
 > **Important:** The blank ivory-on-walnut background image is already bundled in `public/images/blank-note-paper.jpg` and `functions/assets/blank-note-paper.jpg`, so local previews and server fallback rendering work immediately. For consistent handwriting glyph rendering on Linux Cloud Functions containers, you can also install OFL `.ttf` fonts (`Kalam`, `Caveat`, `Patrick Hand`) in the container font path or bundle them with fontconfig inside `functions/assets/fonts/`.
 

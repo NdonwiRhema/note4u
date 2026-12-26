@@ -36,7 +36,9 @@ describe('wallet & security helpers', () => {
   });
 
   it('resolves known internal products from server config', () => {
-    expect(getProductByInternalId('tier_starter_pack')?.tierId).toBe('starter');
+    expect(getProductByInternalId('tier_starter_50_pack')?.tokenGrantAmount).toBe(50);
+    expect(getProductByInternalId('tier_creator_500_pack')?.tokenGrantAmount).toBe(500);
+    expect(getProductByInternalId('tier_creator_monthly')).toBeUndefined();
     expect(getProductByInternalId('non_existent')).toBeUndefined();
   });
 });

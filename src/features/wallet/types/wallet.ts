@@ -1,4 +1,5 @@
 export type TokenTransactionType =
+  | 'signup_bonus'
   | 'purchase'
   | 'reservation'
   | 'generation_charge'

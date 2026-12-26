@@ -29,10 +29,3 @@ export function escapeXml(text: string): string {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 }
-
-export function shouldEnforceAppCheck(): boolean {
-  if (process.env.FUNCTIONS_EMULATOR === 'true') {
-    return process.env.ENFORCE_APP_CHECK === 'true';
-  }
-  return process.env.ENFORCE_APP_CHECK !== 'false';
-}

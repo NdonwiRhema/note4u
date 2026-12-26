@@ -20,7 +20,7 @@ export interface ServerProductConfig {
  * Clients only send `internalId`; Polar product IDs and token grants are strictly
  * controlled here on the backend.
  *
- * NOTE: Replace placeholder token counts and set POLAR_PRODUCT_ID_* env vars before live billing.
+ * Inactive legacy mappings remain available to resolve previously created Polar orders.
  */
 export const SERVER_PRODUCTS: readonly ServerProductConfig[] = [
   {
@@ -31,7 +31,7 @@ export const SERVER_PRODUCTS: readonly ServerProductConfig[] = [
     grantCadence: 'once',
     tokenGrantAmount: 5,
     polarProductIdEnvVar: 'POLAR_PRODUCT_ID_STARTER',
-    active: true,
+    active: false,
   },
   {
     internalId: 'tier_creator_monthly',
@@ -41,6 +41,26 @@ export const SERVER_PRODUCTS: readonly ServerProductConfig[] = [
     grantCadence: 'monthly',
     tokenGrantAmount: 15,
     polarProductIdEnvVar: 'POLAR_PRODUCT_ID_CREATOR',
+    active: false,
+  },
+  {
+    internalId: 'tier_starter_50_pack',
+    tierId: 'starter',
+    displayName: 'Starter Pack',
+    productType: 'one_time',
+    grantCadence: 'once',
+    tokenGrantAmount: 50,
+    polarProductIdEnvVar: 'POLAR_PRODUCT_ID_STARTER_PACK',
+    active: true,
+  },
+  {
+    internalId: 'tier_creator_500_pack',
+    tierId: 'creator',
+    displayName: 'Creator Pack',
+    productType: 'one_time',
+    grantCadence: 'once',
+    tokenGrantAmount: 500,
+    polarProductIdEnvVar: 'POLAR_PRODUCT_ID_CREATOR_PACK',
     active: true,
   },
   {
@@ -51,7 +71,7 @@ export const SERVER_PRODUCTS: readonly ServerProductConfig[] = [
     grantCadence: 'monthly',
     tokenGrantAmount: 40,
     polarProductIdEnvVar: 'POLAR_PRODUCT_ID_PLUS',
-    active: true,
+    active: false,
   },
   {
     internalId: 'tier_studio_monthly',
@@ -61,7 +81,7 @@ export const SERVER_PRODUCTS: readonly ServerProductConfig[] = [
     grantCadence: 'monthly',
     tokenGrantAmount: 100,
     polarProductIdEnvVar: 'POLAR_PRODUCT_ID_STUDIO',
-    active: true,
+    active: false,
   },
 ] as const;
 

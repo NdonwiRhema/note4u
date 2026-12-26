@@ -8,7 +8,6 @@ export interface EnvConfig {
     appId: string;
     measurementId?: string;
   };
-  appCheckSiteKey: string | null;
   functionsRegion: string;
   useEmulators: boolean;
   polarEnvironment: 'sandbox' | 'production';
@@ -47,7 +46,6 @@ const isFirebaseConfigured = Boolean(
 
 export const envConfig: EnvConfig = {
   firebase,
-  appCheckSiteKey: readString('VITE_FIREBASE_APP_CHECK_SITE_KEY') || null,
   functionsRegion: readString('VITE_FIREBASE_FUNCTIONS_REGION') || 'us-central1',
   useEmulators: readString('VITE_USE_FIREBASE_EMULATORS') === 'true',
   polarEnvironment: readString('VITE_POLAR_ENVIRONMENT') === 'production' ? 'production' : 'sandbox',

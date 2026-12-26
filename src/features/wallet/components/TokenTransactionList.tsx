@@ -7,6 +7,7 @@ const TX_META: Record<
   TokenTransactionType,
   { label: string; icon: typeof ArrowUpRight; tone: 'neutral' | 'amber' | 'success' | 'warning' }
 > = {
+  signup_bonus: { label: 'Welcome tokens', icon: ArrowDownLeft, tone: 'success' },
   purchase: { label: 'Tokens added', icon: ArrowDownLeft, tone: 'success' },
   reservation: { label: 'Note render hold', icon: ArrowUpRight, tone: 'amber' },
   generation_charge: { label: 'Render finalized', icon: CheckCircle2, tone: 'neutral' },

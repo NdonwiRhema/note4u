@@ -8,6 +8,7 @@ import {
 } from 'firebase/auth';
 import { APP_ERROR_CODES, AppError } from '@/lib/constants/errorCodes';
 import { createGoogleProvider, getFirebaseAuth } from '@/lib/firebase/auth';
+import { ensureUserProfile } from './userProfileService';
 
 function requireAuth() {
   const auth = getFirebaseAuth();
@@ -40,6 +41,7 @@ export async function signUpWithEmail(
   if (displayName.trim()) {
     await updateProfile(credential.user, { displayName: displayName.trim() });
   }
+  await ensureUserProfile(credential.user);
 }
 
 export async function resetPassword(email: string): Promise<void> {

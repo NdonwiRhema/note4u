@@ -15,6 +15,7 @@ import type { SavedNoteRecord, GenerationStatus } from '@/features/note-renderin
 function normalizeTxType(raw: unknown): TokenTransactionType {
   const value = String(raw ?? '');
   if (
+    value === 'signup_bonus' ||
     value === 'purchase' ||
     value === 'reservation' ||
     value === 'generation_charge' ||

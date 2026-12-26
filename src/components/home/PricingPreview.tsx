@@ -25,7 +25,7 @@ export function PricingPreview() {
           </p>
         </div>
 
-        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-12 grid gap-5 sm:grid-cols-2">
           {ACTIVE_PRODUCTS.map((product) => (
             <div
               key={product.id}
@@ -44,8 +44,9 @@ export function PricingPreview() {
 
               <div className="mt-5 border-y border-border py-4">
                 <p className="font-display text-3xl font-medium text-ink">
-                  {product.displayPriceLabel}
+                  <span className="text-xl">{product.displayPriceLabel}</span>
                 </p>
+                <p className="mt-1 text-xs text-muted">{product.regionalPriceLabel}</p>
                 <p className="mt-1 text-xs font-medium text-wood">{product.tokenGrantLabel}</p>
               </div>
 
@@ -68,8 +69,8 @@ export function PricingPreview() {
         </div>
 
         <p className="mt-6 text-center text-xs text-muted">
-          Checkout is handled securely via Polar. Pricing and token allowances shown above are
-          configurable placeholders until Polar products are finalized.
+          Checkout is handled securely via Polar, which selects the configured currency using your
+          location.
         </p>
       </div>
     </section>

@@ -77,7 +77,7 @@ export function InsufficientTokensDialog({
             onClick={onClose}
             className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-ink hover:text-amber"
           >
-            See all plans & token history
+            See credit packs & token history
             <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </Link>
           <Button variant="ghost" size="sm" onClick={onClose}>

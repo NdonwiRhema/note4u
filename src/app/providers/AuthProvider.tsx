@@ -1,11 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
 import { envConfig } from '@/lib/config/env';
 import { getFirebaseAuth } from '@/lib/firebase/auth';
 import { getFirebaseDb } from '@/lib/firebase/firestore';
-import { getFirebaseFunctions } from '@/lib/firebase/functions';
 import { toDateFromUnknown } from '@/lib/helpers/format';
 import {
   resetPassword as authResetPassword,
@@ -14,6 +12,7 @@ import {
   signOutUser as authSignOutUser,
   signUpWithEmail as authSignUpWithEmail,
 } from '@/features/auth/services/authService';
+import { ensureUserProfile } from '@/features/auth/services/userProfileService';
 import type { UserProfile } from '@/features/auth/types/auth';
 
 interface AuthContextValue {
@@ -97,14 +96,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // Ensure server-managed profile document exists (safe idempotent callable).
-      const functions = getFirebaseFunctions();
-      if (functions) {
-        const ensureProfile = httpsCallable(functions, 'ensureUserProfile');
-        void ensureProfile({}).catch(() => {
-          // Non-fatal: Auth trigger may also create the profile document.
-        });
-      }
+      void ensureUserProfile(firebaseUser).catch((error: unknown) => {
+        console.error('Failed to initialize the user profile.', error);
+      });
 
       const db = getFirebaseDb();
       if (!db) {

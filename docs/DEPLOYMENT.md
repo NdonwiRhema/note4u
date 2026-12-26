@@ -22,7 +22,6 @@
    - **Authentication**: Google and Email/Password providers
    - **Cloud Firestore**: Production database
    - **Firebase Storage**: Default bucket
-   - **Firebase App Check**: Register web app with reCAPTCHA v3 (keep debug tokens for localhost)
    - **Firebase AI Logic**: Enable the Gemini Developer API backend in Firebase Console
 3. Set Cloud Functions secrets:
    ```bash
@@ -33,13 +32,15 @@
 4. Configure non-secret Functions environment variables in `functions/.env.<project-id>`:
    - `APP_URL=https://your-domain.netlify.app`
    - `POLAR_ENVIRONMENT=sandbox` (or `production`)
-   - `POLAR_PRODUCT_ID_STARTER=...`
-   - `POLAR_PRODUCT_ID_CREATOR=...`
-   - `POLAR_PRODUCT_ID_PLUS=...`
-   - `POLAR_PRODUCT_ID_STUDIO=...`
-   - `ENFORCE_APP_CHECK=true`
+   - `POLAR_PRODUCT_ID_STARTER_PACK=...`
+   - `POLAR_PRODUCT_ID_CREATOR_PACK=...`
    - `GEMINI_IMAGE_MODEL=...` (optional override)
-5. Deploy rules, indexes, and functions:
+5. In Polar, create two one-time products and add fixed prices in each currency:
+   - Starter Pack: USD 10, EUR 10, GBP 10, INR 149; grants 50 credits.
+   - Creator Pack: USD 25, EUR 25, GBP 25, INR 399; grants 500 credits.
+   Configure each product's prices for all four currencies so Polar can select by buyer location. The checkout Function forwards the incoming buyer IP to Polar for localization.
+   Use new Polar product IDs for these one-time packs. Keep old `POLAR_PRODUCT_ID_STARTER`, `POLAR_PRODUCT_ID_CREATOR`, `POLAR_PRODUCT_ID_PLUS`, and `POLAR_PRODUCT_ID_STUDIO` values configured while old checkouts or subscriptions may still send webhook events. Polar API price amounts use minor units (for example, INR 149 is `14900`).
+6. Deploy Firestore rules, indexes, and Functions:
    ```bash
    firebase deploy --only firestore:rules,firestore:indexes,storage:rules
    npm --prefix functions run build
@@ -56,7 +57,7 @@
    - SPA fallback rewrite (`/* -> /index.html 200`)
    - Security headers (HSTS, CSP, X-Frame-Options, Referrer-Policy, Permissions-Policy)
 2. Add public frontend environment variables in Netlify (only `VITE_*` variables from `.env.example`). Never add secrets here.
-3. Update `APP_URL` in Firebase Functions env and add your Netlify domain to Firebase Auth **Authorized domains** and App Check **reCAPTCHA domains**.
+3. Update `APP_URL` in Firebase Functions env and add your Netlify domain to Firebase Auth **Authorized domains**.
 
 ---
 

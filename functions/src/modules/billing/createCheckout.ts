@@ -4,7 +4,6 @@ import { defineSecret } from 'firebase-functions/params';
 import { SERVER_LIMITS } from '../../config/constants';
 import { getPolarProductId, getProductByInternalId } from '../../config/products';
 import { enforceRateLimit } from '../../shared/utils/rateLimit';
-import { shouldEnforceAppCheck } from '../../shared/utils/ids';
 import { logError, logInfo } from '../../shared/logging/safeLogger';
 import { getAppUrl, getPolarClient } from './polarService';
 
@@ -16,7 +15,6 @@ const checkoutInputSchema = z.object({
 
 export const createCheckout = onCall(
   {
-    enforceAppCheck: shouldEnforceAppCheck(),
     secrets: [polarAccessTokenSecret],
     cors: true,
   },
@@ -65,6 +63,7 @@ export const createCheckout = onCall(
       const appUrl = getAppUrl();
       const checkout = await polar.checkouts.create({
         products: [polarProductId],
+        customer_ip_address: request.rawRequest.ip || undefined,
         success_url: `${appUrl}/billing/return`,
         customer_email: request.auth.token.email ?? undefined,
         external_customer_id: uid,
