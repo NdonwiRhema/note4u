@@ -13,6 +13,7 @@ import {
 
 export interface ShareNoteButtonProps {
   imageUrl: string;
+  imageFile?: File;
   fileName: string;
   title?: string;
   className?: string;
@@ -21,6 +22,7 @@ export interface ShareNoteButtonProps {
 
 export function ShareNoteButton({
   imageUrl,
+  imageFile,
   fileName,
   title = 'A note for you',
   className,
@@ -32,13 +34,30 @@ export function ShareNoteButton({
   const handleShare = async () => {
     setSharing(true);
     try {
-      const file = await fetchImageAsFile(imageUrl, fileName);
+      const file = imageFile ?? (await fetchImageAsFile(imageUrl, fileName));
+      const caption = buildNoteShareCaption(envConfig.appUrl);
       if (canShareFiles(file)) {
         await navigator.share({
           files: [file],
           title,
-          text: buildNoteShareCaption(envConfig.appUrl),
-          url: envConfig.appUrl,
+          text: caption,
+        });
+        return;
+      }
+
+      if (typeof navigator.share === 'function') {
+        await navigator.share({
+          title,
+          text: `${caption}\n\nView the note image: ${imageUrl}`,
+        });
+        return;
+      }
+
+      if (navigator.maxTouchPoints > 0) {
+        pushToast({
+          tone: 'error',
+          title: 'Native sharing unavailable',
+          description: 'Open this page over HTTPS in a browser that supports native sharing.',
         });
         return;
       }
@@ -58,7 +77,7 @@ export function ShareNoteButton({
       pushToast({
         tone: 'error',
         title: 'Could not share image',
-        description: 'Try downloading the PNG instead.',
+        description: 'Download the image to share it manually.',
       });
     } finally {
       setSharing(false);

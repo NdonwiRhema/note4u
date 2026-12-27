@@ -21,7 +21,7 @@ import type { MessageOption } from '@/features/message-generation/types/message'
 import { useGenerateNoteImage } from '@/features/note-rendering/hooks/useGenerateNoteImage';
 import { NoteDownloadModal } from '@/features/note-rendering/components/NoteDownloadModal';
 import type {
-  GenerateNoteImageResponse,
+  GeneratedNoteImage,
   NoteImageFormat,
 } from '@/features/note-rendering/types/note';
 import { InsufficientTokensDialog } from '@/features/billing/components/InsufficientTokensDialog';
@@ -45,7 +45,7 @@ type Action =
   | { type: 'RENEW_REQUEST_ID' }
   | { type: 'SET_TEMPLATE'; templateId: NoteTemplateId }
   | { type: 'SET_FONT_STYLE'; fontStyleId: HandwritingStyleId }
-  | { type: 'SET_GENERATED'; note: GenerateNoteImageResponse }
+  | { type: 'SET_GENERATED'; note: GeneratedNoteImage }
   | { type: 'RESET_FLOW' };
 
 function createInitialState(themeFromQuery: EmotionalThemeId | null): CreationDraftState {
@@ -314,6 +314,7 @@ export function CreateNotePage() {
           open={downloadModalOpen}
           onClose={() => setDownloadModalOpen(false)}
           imageUrl={state.generatedNote.imageUrl}
+          imageFile={state.generatedNote.imageFile}
           recipientName={state.recipientName}
           width={state.generatedNote.width}
           height={state.generatedNote.height}

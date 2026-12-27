@@ -1,8 +1,9 @@
-import { afterEach, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ToastProvider } from '@/components/feedback/ToastProvider';
 import { RenderStep } from '@/features/note-creation/components/RenderStep';
-import type { GenerateNoteImageResponse } from '@/features/note-rendering/types/note';
+import type { GeneratedNoteImage } from '@/features/note-rendering/types/note';
 import {
   DEFAULT_HANDWRITING_STYLE_ID,
   DEFAULT_TEMPLATE_ID,
@@ -61,7 +62,7 @@ describe('RenderStep image format selection', () => {
       configurable: true,
       value: scrollIntoView,
     });
-    const generatedNote: GenerateNoteImageResponse = {
+    const generatedNote: GeneratedNoteImage = {
       generationId: 'generation-test',
       status: 'completed',
       imageUrl: 'https://example.test/note.png',
@@ -70,28 +71,31 @@ describe('RenderStep image format selection', () => {
       imageFormat: 'png',
       tokenCost: 1,
       tokenBalanceAfter: 4,
+      imageFile: new File(['note'], 'note.png', { type: 'image/png' }),
     };
 
     render(
-      <RenderStep
-        recipientName=""
-        editedNote={{ salutation: '', body: 'A heartfelt note', closing: '', signOff: '' }}
-        templateId={DEFAULT_TEMPLATE_ID}
-        fontStyleId={DEFAULT_HANDWRITING_STYLE_ID}
-        tokenBalance={4}
-        generating={false}
-        errorMessage={null}
-        generatedNote={generatedNote}
-        onEditedNoteChange={vi.fn()}
-        onTemplateChange={vi.fn()}
-        onFontStyleChange={vi.fn()}
-        onImageFormatChange={vi.fn()}
-        onGenerate={vi.fn()}
-        onOpenDownloadModal={vi.fn()}
-        onOpenTopUp={vi.fn()}
-        onBack={vi.fn()}
-        onCreateAnother={vi.fn()}
-      />,
+      <ToastProvider>
+        <RenderStep
+          recipientName=""
+          editedNote={{ salutation: '', body: 'A heartfelt note', closing: '', signOff: '' }}
+          templateId={DEFAULT_TEMPLATE_ID}
+          fontStyleId={DEFAULT_HANDWRITING_STYLE_ID}
+          tokenBalance={4}
+          generating={false}
+          errorMessage={null}
+          generatedNote={generatedNote}
+          onEditedNoteChange={vi.fn()}
+          onTemplateChange={vi.fn()}
+          onFontStyleChange={vi.fn()}
+          onImageFormatChange={vi.fn()}
+          onGenerate={vi.fn()}
+          onOpenDownloadModal={vi.fn()}
+          onOpenTopUp={vi.fn()}
+          onBack={vi.fn()}
+          onCreateAnother={vi.fn()}
+        />
+      </ToastProvider>,
     );
 
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });

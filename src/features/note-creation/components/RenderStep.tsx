@@ -27,7 +27,7 @@ import { buildNoteFileName, formatTokenCount } from '@/lib/helpers/format';
 import { cn } from '@/lib/utils/cn';
 import type { NoteDraftFields } from '@/features/note-creation/types/creation';
 import type {
-  GenerateNoteImageResponse,
+  GeneratedNoteImage,
   NoteImageFormat,
 } from '@/features/note-rendering/types/note';
 
@@ -39,7 +39,7 @@ export interface RenderStepProps {
   tokenBalance: number;
   generating: boolean;
   errorMessage: string | null;
-  generatedNote: GenerateNoteImageResponse | null;
+  generatedNote: GeneratedNoteImage | null;
   onEditedNoteChange: (next: NoteDraftFields) => void;
   onTemplateChange: (id: NoteTemplateId) => void;
   onFontStyleChange: (id: HandwritingStyleId) => void;
@@ -150,6 +150,7 @@ export function RenderStep({
               </Button>
               <ShareNoteButton
                 imageUrl={generatedNote.imageUrl}
+                imageFile={generatedNote.imageFile}
                 fileName={fileName}
                 fullWidth
                 className="h-12"

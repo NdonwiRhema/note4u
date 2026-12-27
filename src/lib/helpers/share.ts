@@ -1,8 +1,7 @@
 export function canShareFiles(sampleFile?: File): boolean {
   if (typeof navigator === 'undefined') return false;
-  if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') {
-    return false;
-  }
+  if (typeof navigator.share !== 'function') return false;
+  if (typeof navigator.canShare !== 'function') return true;
   try {
     const file =
       sampleFile ??
@@ -59,5 +58,5 @@ export async function triggerImageDownload(url: string, fileName: string): Promi
 export function isAbortError(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
   const name = 'name' in error ? String((error as { name?: unknown }).name) : '';
-  return name === 'AbortError' || name === 'NotAllowedError';
+  return name === 'AbortError';
 }

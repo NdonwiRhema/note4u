@@ -6,7 +6,7 @@ import {
 } from '@/lib/constants/noteTemplates';
 import type { EmotionalThemeId } from '@/lib/constants/themes';
 import type { MessageOption } from '@/features/message-generation/types/message';
-import type { GenerateNoteImageResponse } from '@/features/note-rendering/types/note';
+import type { GeneratedNoteImage } from '@/features/note-rendering/types/note';
 
 export type CreationStage = 'intention' | 'options' | 'render';
 
@@ -28,7 +28,7 @@ export interface CreationDraftState {
   templateId: NoteTemplateId;
   fontStyleId: HandwritingStyleId;
   requestId: string;
-  generatedNote: GenerateNoteImageResponse | null;
+  generatedNote: GeneratedNoteImage | null;
 }
 
 export const INITIAL_DRAFT_STATE: CreationDraftState = {

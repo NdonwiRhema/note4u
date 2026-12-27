@@ -3,12 +3,14 @@ import { httpsCallable } from 'firebase/functions';
 import { getMetadata, ref, uploadBytes } from 'firebase/storage';
 import { toBlob } from 'html-to-image';
 import type {
+  GeneratedNoteImage,
   GenerateNoteImageRequest,
   GenerateNoteImageResponse,
   NoteImageFormat,
   ReserveNoteImageResponse,
 } from '@/features/note-rendering/types/note';
 import { APP_ERROR_CODES, AppError, mapUnknownErrorMessage } from '@/lib/constants/errorCodes';
+import { buildNoteFileName } from '@/lib/helpers/format';
 import { getFirebaseFunctions } from '@/lib/firebase/functions';
 import { getFirebaseStorage } from '@/lib/firebase/storage';
 
@@ -125,7 +127,7 @@ function mapSaveError(
 export async function requestNoteImageGeneration({
   request,
   previewElement,
-}: GenerateNoteImageInput): Promise<GenerateNoteImageResponse> {
+}: GenerateNoteImageInput): Promise<GeneratedNoteImage> {
   const storage = getFirebaseStorage();
   const functions = getFirebaseFunctions();
   if (!storage || !functions) {
@@ -136,6 +138,11 @@ export async function requestNoteImageGeneration({
   }
 
   const imageBlob = await renderPreview(previewElement, request.imageFormat);
+  const imageFile = new File(
+    [imageBlob],
+    buildNoteFileName(request.recipientName, new Date(), request.imageFormat),
+    { type: imageBlob.type },
+  );
   let reservation: ReserveNoteImageResponse;
   try {
     const reserveNoteImage = httpsCallable<GenerateNoteImageRequest, ReserveNoteImageResponse>(
@@ -158,6 +165,7 @@ export async function requestNoteImageGeneration({
       tokenCost: reservation.tokenCost,
       tokenBalanceAfter: reservation.tokenBalanceAfter,
       replayed: true,
+      imageFile,
     };
   }
   if (reservation.status !== 'reserved') {
@@ -182,7 +190,7 @@ export async function requestNoteImageGeneration({
     try {
       await uploadBytes(noteRef, imageBlob, {
         contentType: imageBlob.type,
-        customMetadata: {
+        customMetadata: { 
           requestId: request.requestId,
           generationId: reservation.generationId,
         },
@@ -201,7 +209,7 @@ export async function requestNoteImageGeneration({
       'saveNoteImage',
     );
     const result = await saveNote(request);
-    return result.data;
+    return { ...result.data, imageFile };
   } catch (error) {
     throw mapSaveError(error);
   }

@@ -38,6 +38,10 @@ export interface GenerateNoteImageResponse {
   replayed?: boolean;
 }
 
+export interface GeneratedNoteImage extends GenerateNoteImageResponse {
+  imageFile: File;
+}
+
 export interface ReserveNoteImageResponse {
   generationId: string;
   status: GenerationStatus;

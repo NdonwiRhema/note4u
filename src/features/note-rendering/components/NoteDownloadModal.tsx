@@ -12,6 +12,7 @@ export interface NoteDownloadModalProps {
   open: boolean;
   onClose: () => void;
   imageUrl: string;
+  imageFile?: File;
   recipientName?: string | null;
   width?: number;
   height?: number;
@@ -22,6 +23,7 @@ export function NoteDownloadModal({
   open,
   onClose,
   imageUrl,
+  imageFile,
   recipientName,
   width = 1600,
   height = 1600,
@@ -95,7 +97,13 @@ export function NoteDownloadModal({
             <Download className="h-4 w-4" aria-hidden="true" />
             Download {imageFormat.toUpperCase()}
           </Button>
-          <ShareNoteButton imageUrl={imageUrl} fileName={fileName} fullWidth className="h-12" />
+          <ShareNoteButton
+            imageUrl={imageUrl}
+            imageFile={imageFile}
+            fileName={fileName}
+            fullWidth
+            className="h-12"
+          />
           <Button
             variant="outline"
             size="lg"
