@@ -1,30 +1,12 @@
-export function canShareFiles(sampleFile?: File): boolean {
-  if (typeof navigator === 'undefined') return false;
-  if (typeof navigator.share !== 'function') return false;
-  if (typeof navigator.canShare !== 'function') return true;
-  try {
-    const file =
-      sampleFile ??
-      new File([new Uint8Array([137, 80, 78, 71])], 'note.png', {
-        type: 'image/png',
-      });
-    return navigator.canShare({ files: [file] });
-  } catch {
-    return false;
-  }
-}
-
-export function buildNoteShareCaption(siteUrl: string): string {
-  return `Pass on the goodness. Create a handwritten note for someone you know: ${siteUrl}`;
-}
-
-export async function fetchImageAsFile(url: string, fileName: string): Promise<File> {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch image (${response.status})`);
-  }
-  const blob = await response.blob();
-  return new File([blob], fileName, { type: blob.type || 'image/png' });
+export function buildWhatsAppShareUrl(imageUrl: string, appUrl: string): string {
+  const message = [
+    'Pass on the goodness by creating a heartfelt note for someone you know:',
+    appUrl,
+    '',
+    'Here is a note made for you:',
+    imageUrl,
+  ].join('\n');
+  return `https://wa.me/?text=${encodeURIComponent(message)}`;
 }
 
 export async function triggerImageDownload(url: string, fileName: string): Promise<void> {
@@ -53,10 +35,4 @@ export async function triggerImageDownload(url: string, fileName: string): Promi
     link.click();
     link.remove();
   }
-}
-
-export function isAbortError(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false;
-  const name = 'name' in error ? String((error as { name?: unknown }).name) : '';
-  return name === 'AbortError';
 }

@@ -6,7 +6,7 @@ import {
   estimateNoteWordCount,
   formatTokenCount,
 } from '@/lib/helpers/format';
-import { buildNoteShareCaption, canShareFiles } from '@/lib/helpers/share';
+import { buildWhatsAppShareUrl } from '@/lib/helpers/share';
 
 describe('shared formatting and share helpers', () => {
   it('formats singular and plural token counts cleanly', () => {
@@ -35,13 +35,13 @@ describe('shared formatting and share helpers', () => {
     expect(a.length).toBeGreaterThanOrEqual(32);
   });
 
-  it('detects missing Web Share API safely in jsdom', () => {
-    expect(canShareFiles()).toBe(false);
-  });
+  it('builds a WhatsApp link with the note image and pass-it-on call to action', () => {
+    const url = new URL(buildWhatsAppShareUrl('https://example.test/note.png', 'https://note.test'));
+    const message = url.searchParams.get('text') ?? '';
 
-  it('includes the pass-it-on message and site URL in note share text', () => {
-    expect(buildNoteShareCaption('https://note.example')).toBe(
-      'Pass on the goodness. Create a handwritten note for someone you know: https://note.example',
-    );
+    expect(url.origin + url.pathname).toBe('https://wa.me/');
+    expect(message).toContain('https://example.test/note.png');
+    expect(message).toContain('https://note.test');
+    expect(message).toContain('Pass on the goodness');
   });
 });

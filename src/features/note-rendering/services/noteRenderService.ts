@@ -190,7 +190,7 @@ export async function requestNoteImageGeneration({
     try {
       await uploadBytes(noteRef, imageBlob, {
         contentType: imageBlob.type,
-        customMetadata: { 
+        customMetadata: {
           requestId: request.requestId,
           generationId: reservation.generationId,
         },

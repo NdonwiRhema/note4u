@@ -1,8 +1,9 @@
 import { motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, RefreshCw, AlertCircle, PencilLine } from 'lucide-react';
+import { ArrowLeft, ArrowRight, RefreshCw, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Field';
 import { MessageOptionCard } from './MessageOptionCard';
-import { MessageEditor } from './MessageEditor';
+import { NOTE_LIMITS } from '@/lib/constants/noteTemplates';
 import type { MessageOption } from '@/features/message-generation/types/message';
 import type { NoteDraftFields } from '@/features/note-creation/types/creation';
 
@@ -47,9 +48,7 @@ export function MessageOptionsStep({
           <h1 className="font-display text-4xl font-medium tracking-tight text-ink sm:text-[2.75rem]">
             Choose the words that feel true.
           </h1>
-          <p className="max-w-xl text-[15px] text-muted">
-            Select a draft below, then fine-tune any line before we lay it onto paper.
-          </p>
+          <p className="max-w-xl text-[15px] text-muted">Choose your favorite and add a sign-off.</p>
         </div>
 
         <Button
@@ -80,7 +79,11 @@ export function MessageOptionsStep({
       )}
 
       {loading ? (
-        <div className="grid gap-4 md:grid-cols-3" aria-busy="true" aria-label="Drafting message options">
+        <div
+          className="grid gap-4 md:grid-cols-3"
+          aria-busy="true"
+          aria-label="Drafting message options"
+        >
           {[1, 2, 3].map((slot) => (
             <div
               key={slot}
@@ -109,16 +112,20 @@ export function MessageOptionsStep({
         </div>
       )}
 
-      {/* Optional inline editor once a draft exists or user wants to write directly */}
-      <div className="space-y-4 rounded-[var(--radius-lg)] border border-border bg-ivory p-5 shadow-[var(--shadow-xs)] sm:p-6">
-        <div className="flex items-center gap-2">
-          <PencilLine className="h-4 w-4 text-amber" aria-hidden="true" />
-          <h2 className="text-sm font-medium text-ink">
-            {selectedOptionId ? 'Refine your chosen note' : 'Or write your exact words directly'}
-          </h2>
+      {!loading && options.length > 0 && (
+        <div className="space-y-2">
+          <label htmlFor="note-signoff" className="text-sm font-medium text-ink">
+            Add your sign-off <span className="font-normal text-muted">(optional)</span>
+          </label>
+          <Input
+            id="note-signoff"
+            value={editedNote.signOff}
+            maxLength={NOTE_LIMITS.signOffMaxLength}
+            onChange={(event) => onEditedNoteChange({ ...editedNote, signOff: event.target.value })}
+            placeholder="— Your name"
+          />
         </div>
-        <MessageEditor value={editedNote} onChange={onEditedNoteChange} />
-      </div>
+      )}
 
       <div className="flex flex-col-reverse items-stretch justify-between gap-3 sm:flex-row sm:items-center">
         <Button variant="ghost" onClick={onBack}>

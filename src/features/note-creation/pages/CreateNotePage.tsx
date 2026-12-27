@@ -288,18 +288,12 @@ export function CreateNotePage() {
         {state.stage === 'render' && (
           <RenderStep
             key="stage-render"
-            recipientName={state.recipientName}
             editedNote={state.editedNote}
-            templateId={state.templateId}
             fontStyleId={state.fontStyleId}
             tokenBalance={tokenBalance}
             generating={generateNoteImageMutation.isPending}
             errorMessage={renderError}
             generatedNote={state.generatedNote}
-            onEditedNoteChange={(note) => dispatch({ type: 'SET_EDITED_NOTE', note })}
-            onTemplateChange={(templateId) => dispatch({ type: 'SET_TEMPLATE', templateId })}
-            onFontStyleChange={(fontStyleId) => dispatch({ type: 'SET_FONT_STYLE', fontStyleId })}
-            onImageFormatChange={() => dispatch({ type: 'RENEW_REQUEST_ID' })}
             onGenerate={(previewElement, format) => void handleRenderNote(previewElement, format)}
             onOpenDownloadModal={() => setDownloadModalOpen(true)}
             onOpenTopUp={() => setTopUpOpen(true)}
@@ -314,7 +308,6 @@ export function CreateNotePage() {
           open={downloadModalOpen}
           onClose={() => setDownloadModalOpen(false)}
           imageUrl={state.generatedNote.imageUrl}
-          imageFile={state.generatedNote.imageFile}
           recipientName={state.recipientName}
           width={state.generatedNote.width}
           height={state.generatedNote.height}

@@ -1,11 +1,10 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Coins, ArrowRight } from 'lucide-react';
 import { Dialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/feedback/ToastProvider';
 import { TierCard } from './TierCard';
-import { createPolarCheckoutSession } from '@/features/billing/services/billingService';
+import { logFirebaseAnalyticsEvent } from '@/lib/firebase/client';
 import { ACTIVE_PRODUCTS } from '@/lib/config/products';
 import { ROUTES } from '@/lib/constants/routes';
 import { formatTokenCount } from '@/lib/helpers/format';
@@ -23,24 +22,19 @@ export function InsufficientTokensDialog({
   currentBalance,
   requiredTokens,
 }: InsufficientTokensDialogProps) {
-  const [selectedLoadingId, setSelectedLoadingId] = useState<string | null>(null);
   const { pushToast } = useToast();
 
-  const handleCheckout = async (productId: string) => {
-    setSelectedLoadingId(productId);
-    try {
-      const session = await createPolarCheckoutSession(productId);
-      window.location.assign(session.checkoutUrl);
-    } catch (error) {
-      pushToast({
-        tone: 'error',
-        title: 'Checkout unavailable',
-        description:
-          error instanceof Error ? error.message : 'Unable to start Polar checkout right now.',
-      });
-    } finally {
-      setSelectedLoadingId(null);
-    }
+  const handlePaymentOptionClick = (productId: string) => {
+    const product = ACTIVE_PRODUCTS.find((item) => item.id === productId);
+    void logFirebaseAnalyticsEvent('payment_option_clicked', {
+      product_id: productId,
+      tier: product?.tierId ?? 'unknown',
+    });
+    pushToast({
+      tone: 'info',
+      title: 'Payments are coming soon',
+      description: 'We are actively working to enable purchases and upgrades.',
+    });
   };
 
   return (
@@ -55,8 +49,8 @@ export function InsufficientTokensDialog({
         <div className="flex items-center gap-2.5 rounded-[var(--radius-md)] border border-amber/30 bg-[var(--color-amber-soft)] px-4 py-3 text-xs text-wood">
           <Coins className="h-4 w-4 shrink-0 text-amber" aria-hidden="true" />
           <span>
-            Your drafted message stays safely here. Tokens are credited automatically as soon as
-            Polar confirms payment on our server.
+            Your drafted message stays safely here. Payments and upgrades are not available yet;
+            we are actively working on them.
           </span>
         </div>
 
@@ -65,8 +59,7 @@ export function InsufficientTokensDialog({
             <TierCard
               key={product.id}
               product={product}
-              loading={selectedLoadingId === product.id}
-              onSelect={(id) => void handleCheckout(id)}
+              onSelect={handlePaymentOptionClick}
             />
           ))}
         </div>

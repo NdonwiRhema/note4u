@@ -6,11 +6,10 @@ import { cn } from '@/lib/utils/cn';
 
 export interface TierCardProps {
   product: ProductCatalogItem;
-  loading?: boolean;
   onSelect: (productId: string) => void;
 }
 
-export function TierCard({ product, loading, onSelect }: TierCardProps) {
+export function TierCard({ product, onSelect }: TierCardProps) {
   return (
     <div
       className={cn(
@@ -48,11 +47,10 @@ export function TierCard({ product, loading, onSelect }: TierCardProps) {
         variant={product.featured ? 'primary' : 'outline'}
         size="sm"
         fullWidth
-        loading={loading}
         className="mt-5"
         onClick={() => onSelect(product.id)}
       >
-        Buy credits
+        Payments coming soon
       </Button>
     </div>
   );

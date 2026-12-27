@@ -12,7 +12,6 @@ export interface NoteDownloadModalProps {
   open: boolean;
   onClose: () => void;
   imageUrl: string;
-  imageFile?: File;
   recipientName?: string | null;
   width?: number;
   height?: number;
@@ -23,7 +22,6 @@ export function NoteDownloadModal({
   open,
   onClose,
   imageUrl,
-  imageFile,
   recipientName,
   width = 1600,
   height = 1600,
@@ -75,7 +73,7 @@ export function NoteDownloadModal({
       open={open}
       onClose={onClose}
       title="Your handwritten note"
-      description={`${width}×${height} sRGB ${imageFormat.toUpperCase()} — ready to save or share.`}
+      description={`${width}×${height} sRGB ${imageFormat.toUpperCase()} — ready to download or share its link in WhatsApp.`}
       maxWidthClass="max-w-xl"
     >
       <div className="space-y-5">
@@ -99,8 +97,6 @@ export function NoteDownloadModal({
           </Button>
           <ShareNoteButton
             imageUrl={imageUrl}
-            imageFile={imageFile}
-            fileName={fileName}
             fullWidth
             className="h-12"
           />

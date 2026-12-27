@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Coins, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { Badge } from '@/components/ui/Badge';
@@ -6,34 +5,27 @@ import { useToast } from '@/components/feedback/ToastProvider';
 import { useTokenTransactions } from '@/features/wallet/hooks/useWalletData';
 import { TokenTransactionList } from '@/features/wallet/components/TokenTransactionList';
 import { TierCard } from '@/features/billing/components/TierCard';
-import { createPolarCheckoutSession } from '@/features/billing/services/billingService';
 import { ACTIVE_PRODUCTS, PRODUCT_CATALOG } from '@/lib/config/products';
 import { formatTokenCount } from '@/lib/helpers/format';
+import { logFirebaseAnalyticsEvent } from '@/lib/firebase/client';
 
 export function WalletPage() {
   const { user, profile } = useAuth();
   const { pushToast } = useToast();
   const { data: transactions = [], isLoading } = useTokenTransactions(user?.uid);
-  const [checkoutLoadingId, setCheckoutLoadingId] = useState<string | null>(null);
   const latestPack = PRODUCT_CATALOG.find((product) => product.id === profile?.activeProductId);
 
-  const handleCheckout = async (productId: string) => {
-    setCheckoutLoadingId(productId);
-    try {
-      const session = await createPolarCheckoutSession(productId);
-      window.location.assign(session.checkoutUrl);
-    } catch (error) {
-      pushToast({
-        tone: 'error',
-        title: 'Could not open checkout',
-        description:
-          error instanceof Error
-            ? error.message
-            : 'Verify Polar secrets and product IDs in Firebase Functions.',
-      });
-    } finally {
-      setCheckoutLoadingId(null);
-    }
+  const handlePaymentOptionClick = (productId: string) => {
+    const product = ACTIVE_PRODUCTS.find((item) => item.id === productId);
+    void logFirebaseAnalyticsEvent('payment_option_clicked', {
+      product_id: productId,
+      tier: product?.tierId ?? 'unknown',
+    });
+    pushToast({
+      tone: 'info',
+      title: 'Payments are coming soon',
+      description: 'We are actively working to enable purchases and upgrades.',
+    });
   };
 
   return (
@@ -75,7 +67,7 @@ export function WalletPage() {
         <div className="space-y-1">
           <h2 className="font-display text-3xl font-medium text-ink">Credit packs</h2>
           <p className="text-sm text-muted">
-            Both packs are one-time purchases. Buy again whenever you want to refill your credits.
+            We are actively working on payments. Purchases and upgrades will be available soon.
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -83,8 +75,7 @@ export function WalletPage() {
             <TierCard
               key={product.id}
               product={product}
-              loading={checkoutLoadingId === product.id}
-              onSelect={(id) => void handleCheckout(id)}
+              onSelect={handlePaymentOptionClick}
             />
           ))}
         </div>
