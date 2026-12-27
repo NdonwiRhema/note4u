@@ -6,7 +6,7 @@ import {
   estimateNoteWordCount,
   formatTokenCount,
 } from '@/lib/helpers/format';
-import { canShareFiles } from '@/lib/helpers/share';
+import { buildNoteShareCaption, canShareFiles } from '@/lib/helpers/share';
 
 describe('shared formatting and share helpers', () => {
   it('formats singular and plural token counts cleanly', () => {
@@ -37,5 +37,11 @@ describe('shared formatting and share helpers', () => {
 
   it('detects missing Web Share API safely in jsdom', () => {
     expect(canShareFiles()).toBe(false);
+  });
+
+  it('includes the pass-it-on message and site URL in note share text', () => {
+    expect(buildNoteShareCaption('https://note.example')).toBe(
+      'Pass on the goodness. Create a handwritten note for someone you know: https://note.example',
+    );
   });
 });

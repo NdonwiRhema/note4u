@@ -160,8 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await authSignOutUser();
   }, []);
 
-  const value = useMemo<AuthContextValue>(
-    () => ({
+  const value = useMemo<AuthContextValue>(() => ({
       user,
       profile,
       loading,
@@ -173,14 +172,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
     }),
     [
-      user,
-      profile,
+      user,profile,
       loading,
-      signInWithGoogle,
-      signInWithEmail,
-      signUpWithEmail,
-      resetPassword,
-      signOut,
+      signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword,    signOut,
     ],
   );
 

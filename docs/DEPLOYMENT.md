@@ -44,7 +44,7 @@
    npm --prefix functions run build
    firebase deploy --only functions
    ```
-   The former `generateNoteImage` renderer is no longer exported. Confirm Firebase removes that deployed function during deployment; `saveNoteImage` remains for secure note persistence and token charging.
+   The former `generateNoteImage` renderer is no longer exported. Confirm Firebase removes that deployed function during deployment; `reserveNoteImage` and `saveNoteImage` remain for secure token accounting and note persistence. Storage rules use a Firestore lookup to require an active reservation before upload; approve the cross-service rules permission when prompted.
 
 ---
 

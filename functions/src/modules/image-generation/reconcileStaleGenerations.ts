@@ -1,6 +1,6 @@
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { Timestamp } from 'firebase-admin/firestore';
-import { db } from '../../shared/firebaseAdmin';
+import { db, storage } from '../../shared/firebaseAdmin';
 import { SERVER_LIMITS } from '../../config/constants';
 import { logError, logInfo } from '../../shared/logging/safeLogger';
 import { refundTokensForGeneration } from '../wallet/refundTokens';
@@ -35,7 +35,20 @@ export const reconcileStaleGenerations = onSchedule('every 15 minutes', async ()
         tokenCost,
         failureCode: 'STALE_RESERVATION_TIMEOUT',
       });
-      if (refunded) refundedCount += 1;
+      if (refunded) {
+        refundedCount += 1;
+        const storagePath = docSnap.data().storagePath;
+        if (typeof storagePath === 'string') {
+          try {
+            await storage.bucket().file(storagePath).delete({ ignoreNotFound: true });
+          } catch (cleanupError) {
+            logError('reconcile.image_cleanup_failed', cleanupError, {
+              uid,
+              generationId: docSnap.id,
+            });
+          }
+        }
+      }
     } catch (error) {
       logError('reconcile.refund_error', error, { uid, generationId: docSnap.id });
     }

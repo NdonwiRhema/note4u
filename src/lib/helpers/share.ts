@@ -15,6 +15,10 @@ export function canShareFiles(sampleFile?: File): boolean {
   }
 }
 
+export function buildNoteShareCaption(siteUrl: string): string {
+  return `Pass on the goodness. Create a handwritten note for someone you know: ${siteUrl}`;
+}
+
 export async function fetchImageAsFile(url: string, fileName: string): Promise<File> {
   const response = await fetch(url);
   if (!response.ok) {

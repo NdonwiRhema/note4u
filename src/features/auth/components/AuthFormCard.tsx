@@ -23,8 +23,7 @@ export interface AuthFormCardProps {
 }
 
 export function AuthFormCard({ onSuccess, initialMode = 'signin' }: AuthFormCardProps) {
-  const { signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, isConfigured } =
-    useAuth();
+  const { signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, isConfigured } = useAuth();
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);

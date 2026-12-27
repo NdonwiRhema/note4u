@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { computeReservationBalances } from '../modules/wallet/reserveTokens';
 import {
   deriveGenerationId,
   sanitizeMultiLine,
@@ -7,6 +8,14 @@ import {
 import { getProductByInternalId } from '../config/products';
 
 describe('wallet & security helpers', () => {
+  it('reserves tokens without overdrawing the spendable balance', () => {
+    expect(computeReservationBalances(5, 1, 1)).toEqual({
+      nextBalance: 4,
+      nextReserved: 2,
+    });
+    expect(() => computeReservationBalances(0, 0, 1)).toThrow(/Insufficient tokens/i);
+  });
+
   it('derives deterministic idempotent generation IDs scoped to user', () => {
     const id1 = deriveGenerationId('user-a', 'req-123');
     const id2 = deriveGenerationId('user-a', 'req-123');

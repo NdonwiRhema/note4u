@@ -59,25 +59,29 @@ flowchart LR
 ```mermaid
 sequenceDiagram
   participant C as Client SPA
+  participant R as reserveNoteImage (CF v2)
   participant F as saveNoteImage (CF v2)
   participant DB as Firestore
   participant ST as Firebase Storage
 
   C->>C: Wait for handwriting fonts; capture the live preview as a 1600×1600 PNG or JPEG
+  C->>R: requestId and note metadata
+  R->>DB: Transaction: check idempotency and reserve one token
   C->>ST: Upload to the authenticated user's notes path
+  ST->>ST: Storage rule permits upload only for a matching reserved generation
   C->>F: requestId, note metadata, format, dimensions
   F->>F: Verify Auth, schema, rate limit, uploaded object and content type
-  F->>DB: Transaction: check idempotency, deduct one token, save generation and ledger entry
+  F->>DB: Transaction: commit reservation and save generation
   F-->>C: { generationId, imageUrl, format, dimensions, tokenBalanceAfter, status }
 ```
 
-The exported image is a capture of the exact live preview, including its selected handwriting style and the text the user approved. The server does not generate or compose the image. Storage rules restrict uploads to the signed-in user's path, PNG/JPEG content types, and a 10 MB maximum. The callable only persists metadata and performs the trusted token transaction.
+The exported image is a capture of the exact live preview, including its selected handwriting style and the text the user approved. The server does not generate or compose the image. Storage rules restrict uploads to the signed-in user's active reservation, PNG/JPEG content types, and a 10 MB maximum. The callables only reserve/commit tokens and persist metadata.
 
 ### 3.3 Token Economy & Transactional Safety
 
 - All balances live in `users/{uid}.tokenBalance` and are strictly read-only to clients.
 - Every balance mutation appends an immutable audit record to `users/{uid}/tokenTransactions/{transactionId}`.
-- Saving an exported note deducts its token and creates the completed generation and ledger entry atomically.
+- Saving an exported note reserves its token before upload, then commits the reservation and completed generation atomically after upload.
   - Duplicate `requestId` calls return the existing generation record without double-charging.
   - If the wallet has insufficient tokens, the uploaded file is removed and no generation is saved.
   - The reconciliation helper remains temporarily for reservations created by older deployed rendering code.
@@ -95,7 +99,7 @@ The exported image is a capture of the exact live preview, including its selecte
 
 - **Authentication**: Firebase Auth (Google Sign-In + Email/Password + password reset).
 - **Firestore Rules**: Owner read-only on `users/{uid}`, `tokenTransactions`, and `generations`. Writes to entitlements, ledger, and billing collections are denied to clients; the `saveNoteImage` callable writes saved-note records using the Admin SDK.
-- **Storage Rules**: Users can read their own note images, create owner-scoped PNG/JPEG uploads up to 10 MB, and delete their own images; updates are denied.
+- **Storage Rules**: Users can read their own note images and upload PNG/JPEG files up to 10 MB only for an active owner reservation; they can delete their own images, and updates are denied.
 - **Secrets**: `POLAR_ACCESS_TOKEN` and `POLAR_WEBHOOK_SECRET` are Firebase Functions secrets. Gemini message drafting uses an explicitly public, restricted browser key.
 - **Privacy**: Logs never print full private note messages or secrets; only opaque IDs, status transitions, and safe error codes.
 

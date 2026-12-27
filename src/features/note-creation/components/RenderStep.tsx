@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertCircle,
@@ -43,6 +43,7 @@ export interface RenderStepProps {
   onEditedNoteChange: (next: NoteDraftFields) => void;
   onTemplateChange: (id: NoteTemplateId) => void;
   onFontStyleChange: (id: HandwritingStyleId) => void;
+  onImageFormatChange: () => void;
   onGenerate: (previewElement: HTMLDivElement, format: NoteImageFormat) => void;
   onOpenDownloadModal: () => void;
   onOpenTopUp: () => void;
@@ -62,6 +63,7 @@ export function RenderStep({
   onEditedNoteChange,
   onTemplateChange,
   onFontStyleChange,
+  onImageFormatChange,
   onGenerate,
   onOpenDownloadModal,
   onOpenTopUp,
@@ -69,6 +71,7 @@ export function RenderStep({
   onCreateAnother,
 }: RenderStepProps) {
   const previewRef = useRef<HTMLDivElement>(null);
+  const previewColumnRef = useRef<HTMLDivElement>(null);
   const [imageFormat, setImageFormat] = useState<NoteImageFormat>('png');
   const tokenCost = NOTE_LIMITS.noteImageTokenCost;
   const hasEnoughTokens = tokenBalance >= tokenCost;
@@ -78,6 +81,12 @@ export function RenderStep({
     new Date(),
     generatedNote?.imageFormat ?? imageFormat,
   );
+
+  useEffect(() => {
+    if (generatedNote) {
+      previewColumnRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }
+  }, [generatedNote]);
 
   return (
     <motion.div
@@ -100,7 +109,10 @@ export function RenderStep({
       {/* Desktop two-column; Mobile single column with prominent preview */}
       <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
         {/* Preview Column (shown first on mobile, right side on desktop) */}
-        <div className="order-1 space-y-4 lg:order-2 lg:col-span-6 lg:sticky lg:top-24">
+        <div
+          ref={previewColumnRef}
+          className="order-1 scroll-mt-24 space-y-4 lg:order-2 lg:col-span-6 lg:sticky lg:top-24"
+        >
           <div className="relative">
             <NotePaperPreview
               salutation={editedNote.salutation}
@@ -122,7 +134,7 @@ export function RenderStep({
                 className="absolute inset-0 flex flex-col items-center justify-center rounded-[var(--radius-xl)] bg-wood-deep/65 p-6 text-center text-ivory backdrop-blur-[2px]"
               >
                 <Loader2 className="h-8 w-8 animate-spin text-amber" aria-hidden="true" />
-                <p className="mt-4 font-display text-2xl">Setting ink onto paper…</p>
+                <p className="mt-4 font-display text-2xl">Exporting your note…</p>
                 <p className="mt-1.5 max-w-xs text-xs text-ivory/80">
                 Exporting your preview and securely saving the finished image.
                 </p>
@@ -231,8 +243,8 @@ export function RenderStep({
                   Cost to save image: {formatTokenCount(tokenCost)}
                 </p>
                 <p className="text-xs text-muted">
-                  Your balance: {formatTokenCount(tokenBalance)}. Tokens are charged only after
-                  the image is exported and saved.
+                  Your balance: {formatTokenCount(tokenBalance)}. One token is reserved after
+                  export and charged when the image is saved; incomplete uploads are refunded.
                 </p>
               </div>
               {!hasEnoughTokens && (
@@ -269,7 +281,11 @@ export function RenderStep({
                       type="button"
                       aria-pressed={imageFormat === format}
                       disabled={generating}
-                      onClick={() => setImageFormat(format)}
+                      onClick={() => {
+                        if (format === imageFormat) return;
+                        setImageFormat(format);
+                        onImageFormatChange();
+                      }}
                       className={cn(
                         'rounded-[var(--radius-md)] border px-3 py-2 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60',
                         imageFormat === format

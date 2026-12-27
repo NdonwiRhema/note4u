@@ -12,12 +12,13 @@
 
 ## 2. Token Lifecycle State Machine
 
-1. The client captures the approved live preview and uploads the PNG/JPEG to the owner's Storage path.
-2. The authenticated `saveNoteImage` callable validates the uploaded object and request, then checks idempotency and the user's balance in a Firestore transaction.
-3. The same transaction deducts one token, creates a completed generation record, and adds a `generation_charge` ledger entry with `amount = -tokenCost`.
-4. Repeated requests return the existing generation without a second charge. If a user has insufficient tokens, the client removes the uncharged upload.
+1. The client captures the approved live preview as PNG/JPEG.
+2. The authenticated `reserveNoteImage` callable checks idempotency and the user's balance, then reserves one token and creates a `reserved` generation record in a Firestore transaction.
+3. Storage rules permit the client upload only while that matching reservation is active.
+4. The authenticated `saveNoteImage` callable verifies the uploaded object and atomically commits the reservation, completed generation record, and `generation_charge` ledger entry.
+5. Repeated requests return the existing generation without a second charge. Failed or abandoned uploads are refunded by the scheduled stale-reservation reconciler.
 
-The scheduled stale-reservation reconciler is retained temporarily to refund in-flight reservations created by older deployed rendering code. New note saves do not reserve tokens.
+The stale-reservation reconciler handles both interrupted uploads and legacy reservations created by older deployed rendering code.
 
 ---
 

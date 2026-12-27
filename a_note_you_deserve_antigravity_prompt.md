@@ -319,10 +319,10 @@ The browser must export the existing live note preview rather than call a server
 
 1. Wait for the selected handwriting fonts to load, then capture the preview as a 1600×1600 PNG or JPEG.
 2. Offer both PNG and JPEG download/share formats and preserve the exact visible text and style.
-3. Upload the exported file to the signed-in user's Storage path using the Firebase client SDK. Storage rules must restrict the path to the owner, allow only PNG/JPEG, and limit file size.
-4. Call the authenticated `saveNoteImage` Function with the request ID, note metadata, image format, and dimensions.
-5. The Function validates the upload and request, enforces idempotency, deducts one token, writes the saved-note record, and appends the ledger entry in a single Firestore transaction.
-6. Never trust client writes to token balances, ledger entries, or generation records. If the balance is insufficient, remove the uncharged upload.
+3. Call the authenticated `reserveNoteImage` Function with the request ID and note metadata. It reserves one token and creates a generation record transactionally.
+4. Upload the exported file to the reserved Storage path. Storage rules must require a matching active reservation, the owner, PNG/JPEG content type, and a maximum file size.
+5. Call the authenticated `saveNoteImage` Function to validate the upload and transactionally commit the token reservation and saved-note record.
+6. Never trust client writes to token balances, ledger entries, or generation records. If the balance is insufficient, the reservation fails before upload; abandoned reservations are automatically refunded.
 
 Keep server Functions for secure payment checkout, webhook fulfillment, and token accounting. Do not restore server-side image generation, Sharp/SVG composition, or Gemini image credentials.
 
@@ -454,9 +454,6 @@ Webhook idempotency and processing status.
 ### `polarPurchases/{purchaseId}`
 Verified purchase and token grant metadata.
 
-### `noteBackgrounds/{backgroundId}`
-Cached template metadata and storage path.
-
 Do not store unnecessary sensitive personal information. Provide a clear retention policy and allow users to delete their generated notes and account data, subject to legally required payment records.
 
 ---
@@ -567,15 +564,12 @@ a-note-you-deserve/
 │       ├── modules/
 │       │   ├── image-generation/
 │       │   │   ├── saveNoteImage.ts
-│       │   │   └── schemas/
 │       │   ├── billing/
 │       │   │   ├── createCheckout.ts
 │       │   │   ├── polarWebhook.ts
 │       │   │   ├── polarService.ts
 │       │   │   └── tokenGrantService.ts
 │       │   ├── wallet/
-│       │   │   ├── reserveTokens.ts
-│       │   │   ├── commitTokens.ts
 │       │   │   ├── refundTokens.ts
 │       │   │   └── ledgerService.ts
 │       │   └── users/
@@ -724,20 +718,17 @@ Write meaningful tests, not just placeholder test files.
 ### Unit tests
 - Message output schema validation
 - Prompt construction
-- Text wrapping and line measurement
-- Font-size fitting
-- Image layout bounds
+- Client preview export as PNG and JPEG
 - Token grant calculations
-- Token reservation/commit/refund logic
+- Idempotent note-save token charging
 - Polar webhook signature and event handling
 - Idempotency behavior
 - Share capability helpers
 
 ### Integration tests
-- Authenticated image-generation request
+- Authenticated client image upload and save request
 - Insufficient balance rejection
-- Successful generation token deduction
-- Failed generation token refund
+- Successful note-save token deduction
 - Duplicate request does not double-charge
 - Verified Polar purchase grants tokens once
 - Unverified/invalid webhook grants nothing
@@ -767,7 +758,7 @@ Provide:
 - Local emulator instructions.
 - Deployment instructions.
 - Firestore and Storage security rules.
-- Explanation of the token reservation and refund lifecycle.
+- Explanation of the client export, Storage upload, and secure token-save lifecycle.
 - Explanation of how to add a new theme, message style, product tier, or image template.
 
 Add scripts for:
@@ -800,7 +791,7 @@ Example frontend variables:
 - `VITE_POLAR_ENVIRONMENT`
 - `VITE_APP_URL`
 
-Do not put the server-side `GEMINI_API_KEY`, Polar access tokens, Polar webhook secrets, or service-account credentials in `VITE_` variables.
+Do not put Polar access tokens, Polar webhook secrets, or service-account credentials in `VITE_` variables.
 
 Use Firebase Functions secrets for:
 - Polar access token.
@@ -836,16 +827,15 @@ Build in deliberate, working increments. Do not attempt to generate every file i
 - Selection and editing experience.
 
 ### Phase 4 — Note image pipeline
-- Server-side callable function.
-- Blank background generation and caching.
-- Deterministic text composition.
-- Firebase Storage upload.
+- Client preview export to PNG/JPEG.
+- Owner-scoped Firebase Storage upload.
+- Authenticated callable for saved-note metadata and atomic token charge.
 - Desktop preview/download modal.
 - Mobile Web Share API flow.
 
 ### Phase 5 — Token economy and Polar
 - Token ledger.
-- Reservation/commit/refund.
+- Atomic note-save token charge.
 - Product/tier configuration.
 - Polar checkout.
 - Verified webhooks and idempotent token grants.
@@ -876,12 +866,10 @@ The application is not complete until all of the following are true:
 4. Gemini returns 3–4 validated message options through the direct client-side Gemini REST integration.
 5. The user can select, edit, and confirm a message.
 6. The UI displays the image-generation token cost and current balance.
-7. The server independently validates identity, input, request idempotency, and token balance.
-8. The server generates or retrieves a blank paper-on-polished-wood background.
-9. The exact message is rendered deterministically with a legible handwriting font.
-10. The finished image has a square composition, sharp paper edges, visible polished wood, and no distracting props.
-11. The image is stored in Firebase Storage and associated with the user's generation record.
-12. Tokens are charged exactly once on successful generation and refunded/released on terminal failure.
+7. The browser captures the exact live preview as PNG or JPEG at 1600×1600.
+8. The image is uploaded to the user's Storage path and shared/downloaded using supported browser APIs.
+9. The save callable validates identity, input, file metadata, request idempotency, and token balance.
+10. The image is associated with the user's generation record and tokens are charged exactly once in a Firestore transaction.
 13. Mobile users can share the image with the Web Share API when supported, with a reliable fallback.
 14. Desktop users can preview and download the image from a modal in the two-column layout.
 15. Polar payments grant tokens only after verified server-side events.

@@ -38,6 +38,19 @@ export interface GenerateNoteImageResponse {
   replayed?: boolean;
 }
 
+export interface ReserveNoteImageResponse {
+  generationId: string;
+  status: GenerationStatus;
+  storagePath: string;
+  imageUrl: string | null;
+  width: number;
+  height: number;
+  imageFormat: NoteImageFormat;
+  tokenCost: number;
+  tokenBalanceAfter: number;
+  replayed?: boolean;
+}
+
 export interface SavedNoteRecord {
   id: string;
   requestId: string;

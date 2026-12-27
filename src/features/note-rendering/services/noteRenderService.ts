@@ -1,21 +1,20 @@
 import { FirebaseError } from 'firebase/app';
 import { httpsCallable } from 'firebase/functions';
-import { deleteObject, getMetadata, ref, uploadBytes } from 'firebase/storage';
+import { getMetadata, ref, uploadBytes } from 'firebase/storage';
 import { toBlob } from 'html-to-image';
 import type {
   GenerateNoteImageRequest,
   GenerateNoteImageResponse,
   NoteImageFormat,
+  ReserveNoteImageResponse,
 } from '@/features/note-rendering/types/note';
 import { APP_ERROR_CODES, AppError, mapUnknownErrorMessage } from '@/lib/constants/errorCodes';
-import { createIdempotencyKey } from '@/lib/helpers/format';
 import { getFirebaseFunctions } from '@/lib/firebase/functions';
 import { getFirebaseStorage } from '@/lib/firebase/storage';
 
 const OUTPUT_SIZE = 1600;
 
 export interface GenerateNoteImageInput {
-  uid: string;
   request: GenerateNoteImageRequest;
   previewElement: HTMLElement;
 }
@@ -64,11 +63,45 @@ function isInsufficientTokens(error: unknown): boolean {
   );
 }
 
-function mapSaveError(error: unknown): AppError {
+function mapSaveError(
+  error: unknown,
+  fallbackMessage = 'We could not finish saving your note. Please try again.',
+): AppError {
   if (isInsufficientTokens(error)) {
     return new AppError(
       APP_ERROR_CODES.INSUFFICIENT_TOKENS,
       'You do not have enough tokens to save this note. Add tokens to continue.',
+    );
+  }
+
+  if (error instanceof FirebaseError && error.code === 'functions/not-found') {
+    return new AppError(
+      APP_ERROR_CODES.IMAGE_GENERATION_FAILED,
+      'The note export service is not deployed. Deploy the Firebase Functions and try again.',
+    );
+  }
+
+  if (error instanceof FirebaseError && error.code.startsWith('storage/')) {
+    const serverResponse = error.customData?.serverResponse;
+    const status =
+      'status' in error && typeof error.status === 'number' && error.status > 0
+        ? ` HTTP ${error.status}`
+        : '';
+    const detail =
+      typeof serverResponse === 'string' && serverResponse.trim()
+        ? ` ${serverResponse.trim().slice(0, 400)}`
+        : '';
+    return new AppError(
+      APP_ERROR_CODES.IMAGE_GENERATION_FAILED,
+      `Firebase Storage failed (${error.code}${status}).${detail || ` ${fallbackMessage}`}`,
+      { retryable: true },
+    );
+  }
+
+  if (error instanceof FirebaseError && error.code === 'functions/permission-denied') {
+    return new AppError(
+      APP_ERROR_CODES.IMAGE_GENERATION_FAILED,
+      'You are not authorized to save this note. Please sign in again and retry.',
     );
   }
 
@@ -84,16 +117,12 @@ function mapSaveError(error: unknown): AppError {
 
   return new AppError(
     APP_ERROR_CODES.IMAGE_GENERATION_FAILED,
-    mapUnknownErrorMessage(
-      error,
-      'We could not finish saving your note. Please try again.',
-    ),
+    mapUnknownErrorMessage(error, fallbackMessage),
     { retryable: true },
   );
 }
 
 export async function requestNoteImageGeneration({
-  uid,
   request,
   previewElement,
 }: GenerateNoteImageInput): Promise<GenerateNoteImageResponse> {
@@ -107,23 +136,63 @@ export async function requestNoteImageGeneration({
   }
 
   const imageBlob = await renderPreview(previewElement, request.imageFormat);
-  const extension = request.imageFormat === 'jpeg' ? 'jpeg' : 'png';
-  const noteRef = ref(storage, `users/${uid}/notes/${request.requestId}.${extension}`);
+  let reservation: ReserveNoteImageResponse;
+  try {
+    const reserveNoteImage = httpsCallable<GenerateNoteImageRequest, ReserveNoteImageResponse>(
+      functions,
+      'reserveNoteImage',
+    );
+    reservation = (await reserveNoteImage(request)).data;
+  } catch (error) {
+    throw mapSaveError(error);
+  }
 
+  if (reservation.status === 'completed' && reservation.imageUrl) {
+    return {
+      generationId: reservation.generationId,
+      status: 'completed',
+      imageUrl: reservation.imageUrl,
+      width: reservation.width,
+      height: reservation.height,
+      imageFormat: reservation.imageFormat,
+      tokenCost: reservation.tokenCost,
+      tokenBalanceAfter: reservation.tokenBalanceAfter,
+      replayed: true,
+    };
+  }
+  if (reservation.status !== 'reserved') {
+    throw new AppError(
+      APP_ERROR_CODES.IMAGE_GENERATION_FAILED,
+      'This note reservation is no longer active. Start a new note export.',
+    );
+  }
+
+  const noteRef = ref(storage, reservation.storagePath);
+  let uploaded = false;
   try {
     await getMetadata(noteRef);
+    uploaded = true;
   } catch (error) {
     if (!(error instanceof FirebaseError) || error.code !== 'storage/object-not-found') {
       throw mapSaveError(error);
     }
+  }
 
-    await uploadBytes(noteRef, imageBlob, {
-      contentType: imageBlob.type,
-      customMetadata: {
-        requestId: request.requestId,
-        firebaseStorageDownloadTokens: createIdempotencyKey(),
-      },
-    });
+  if (!uploaded) {
+    try {
+      await uploadBytes(noteRef, imageBlob, {
+        contentType: imageBlob.type,
+        customMetadata: {
+          requestId: request.requestId,
+          generationId: reservation.generationId,
+        },
+      });
+    } catch (error) {
+      throw mapSaveError(
+        error,
+        'The image upload did not finish. Retry this note to continue the existing token reservation; incomplete uploads are refunded automatically.',
+      );
+    }
   }
 
   try {
@@ -134,13 +203,6 @@ export async function requestNoteImageGeneration({
     const result = await saveNote(request);
     return result.data;
   } catch (error) {
-    if (isInsufficientTokens(error)) {
-      try {
-        await deleteObject(noteRef);
-      } catch (cleanupError) {
-        console.error('Could not remove an uncharged note image upload.', cleanupError);
-      }
-    }
     throw mapSaveError(error);
   }
 }

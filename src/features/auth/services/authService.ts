@@ -1,10 +1,5 @@
-import {
-  createUserWithEmailAndPassword,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut,
-  updateProfile,
+import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword,
+  signInWithPopup,  signOut,  updateProfile,
 } from 'firebase/auth';
 import { APP_ERROR_CODES, AppError } from '@/lib/constants/errorCodes';
 import { createGoogleProvider, getFirebaseAuth } from '@/lib/firebase/auth';

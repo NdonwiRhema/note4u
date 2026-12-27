@@ -2,16 +2,39 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // Note images are rendered in the client and uploaded before a secure
-    // callable records the note and charges the user's token balance.
+    // Legacy flat note paths are readable but cannot receive new uploads.
     match /users/{uid}/notes/{fileName} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid}/notes/{generationId}/{fileName} {
+      function reservedGeneration() {
+        return firestore.get(
+          /databases/(default)/documents/users/$(uid)/generations/$(generationId)
+        ).data;
+      }
+      function matchesReservation(format, contentType) {
+        let generation = reservedGeneration();
+        return generation.status == 'reserved'
+          && generation.requestId == request.resource.metadata.requestId
+          && generation.imageFormat == format
+          && request.resource.contentType == contentType
+          && request.resource.metadata.generationId == generationId;
+      }
+
       allow read: if request.auth != null && request.auth.uid == uid;
       allow create: if request.auth != null
         && request.auth.uid == uid
-        && fileName.matches('^[a-zA-Z0-9_-]{8,80}\\.(png|jpeg)$')
+        && fileName in ['note.png', 'note.jpeg']
         && request.resource.size > 0
         && request.resource.size <= 10 * 1024 * 1024
-        && request.resource.contentType in ['image/png', 'image/jpeg'];
+        && (
+          (fileName == 'note.png' && matchesReservation('png', 'image/png'))
+          || (fileName == 'note.jpeg' && matchesReservation('jpeg', 'image/jpeg'))
+        );
       allow update: if false;
       allow delete: if request.auth != null && request.auth.uid == uid;
     }

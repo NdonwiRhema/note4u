@@ -10,9 +10,9 @@ A refined, responsive web application that helps a sender turn heartfelt thought
 
 - **Frontend (`src/`)**: Vite, React 19, TypeScript (strict), Tailwind CSS v4, Framer Motion, React Router, TanStack Query, React Hook Form + Zod, Lucide icons. Signup atomically creates the Firestore profile and five-token welcome ledger entry in the authenticated client flow, guarded by Firestore rules.
 - **Client AI (Gemini Developer API REST)**: Message drafting calls Google's `generativelanguage.googleapis.com` endpoint directly from the browser. `VITE_GEMINI_API_KEY` is public in the built app and must be restricted by website referrer, API, and quota.
-- **Note images**: The browser exports the live preview as a 1600×1600 PNG or JPEG and uploads it to Firebase Storage. A small authenticated callable validates the upload, saves the note record, and deducts one token atomically; the server no longer generates or composes note images.
+- **Note images**: The browser exports the live preview as a 1600×1600 PNG or JPEG. An authenticated callable reserves one token first; Storage rules then allow the owner upload only for that reservation. A second callable verifies the file and commits the saved note and token ledger entry. The server no longer generates or composes note images.
 - **Backend (`functions/`)**: Firebase Cloud Functions v2 (TypeScript) featuring:
-  - `saveNoteImage` — rate-limited, idempotent note persistence and secure token charging after the client upload.
+  - `reserveNoteImage` / `saveNoteImage` — idempotent token reservation, then upload verification and note persistence.
   - `reconcileStaleGenerations` — scheduled safety net retained for any legacy reservations during rollout.
   - `createCheckout` — server-controlled Polar checkout session creation.
   - `polarWebhook` — signature-verified (`@polar-sh/sdk/2026-10` `webhooks.validateEvent` over `req.rawBody`), deduplicated Polar webhook fulfillment.

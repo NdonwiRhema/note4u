@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/feedback/ToastProvider';
+import { envConfig } from '@/lib/config/env';
 import {
+  buildNoteShareCaption,
   canShareFiles,
   fetchImageAsFile,
   isAbortError,
@@ -35,6 +37,8 @@ export function ShareNoteButton({
         await navigator.share({
           files: [file],
           title,
+          text: buildNoteShareCaption(envConfig.appUrl),
+          url: envConfig.appUrl,
         });
         return;
       }

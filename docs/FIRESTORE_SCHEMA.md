@@ -40,7 +40,7 @@ One document per saved note image. `generationId` is derived deterministically f
 | Field | Type | Description |
 | --- | --- | --- |
 | `requestId` | `string` | Client-supplied UUID |
-| `status` | `'completed'` for new notes; older state values remain for migrated records | Save status |
+| `status` | `'reserved' \| 'completed'` for new notes; older state values remain for migrated records | Save status |
 | `themeId` | `string` | Selected emotional theme ID |
 | `recipientName` | `string \| null` | Optional first name |
 | `salutation` | `string \| null` | Optional salutation rendered on the note |
@@ -49,7 +49,7 @@ One document per saved note image. `generationId` is derived deterministically f
 | `signOff` | `string \| null` | Optional sender sign-off |
 | `templateId` | `string` | Blank background template ID |
 | `fontStyleId` | `string` | Handwriting font style ID |
-| `storagePath` | `string \| null` | Firebase Storage path (`users/{uid}/notes/{requestId}.{png\|jpeg}`) |
+| `storagePath` | `string \| null` | Firebase Storage path (`users/{uid}/notes/{generationId}/note.{png\|jpeg}`) |
 | `imageWidth` | `number \| null` | Exported image width (`1600`) |
 | `imageHeight` | `number \| null` | Exported image height (`1600`) |
 | `imageFormat` | `'png' \| 'jpeg'` | Browser-exported image format |

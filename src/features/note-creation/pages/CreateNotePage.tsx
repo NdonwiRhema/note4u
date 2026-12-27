@@ -42,6 +42,7 @@ type Action =
   | { type: 'SET_OPTIONS'; options: MessageOption[] }
   | { type: 'SELECT_OPTION'; option: MessageOption }
   | { type: 'SET_EDITED_NOTE'; note: NoteDraftFields }
+  | { type: 'RENEW_REQUEST_ID' }
   | { type: 'SET_TEMPLATE'; templateId: NoteTemplateId }
   | { type: 'SET_FONT_STYLE'; fontStyleId: HandwritingStyleId }
   | { type: 'SET_GENERATED'; note: GenerateNoteImageResponse }
@@ -106,6 +107,8 @@ function draftReducer(state: CreationDraftState, action: Action): CreationDraftS
         generatedNote: null,
         requestId: createIdempotencyKey(),
       };
+    case 'RENEW_REQUEST_ID':
+      return { ...state, requestId: createIdempotencyKey() };
     case 'SET_TEMPLATE':
       return {
         ...state,
@@ -199,7 +202,6 @@ export function CreateNotePage() {
       setRenderError(null);
       try {
         const response = await generateNoteImageMutation.mutateAsync({
-          uid: user.uid,
           previewElement,
           request: {
             requestId: state.requestId || createIdempotencyKey(),
@@ -226,6 +228,13 @@ export function CreateNotePage() {
         if (error instanceof AppError && error.code === APP_ERROR_CODES.INSUFFICIENT_TOKENS) {
           setTopUpOpen(true);
           return;
+        }
+        if (
+          error instanceof AppError &&
+          (error.message.includes('reservation is no longer active') ||
+            error.message.includes('request ID was already used with different content'))
+        ) {
+          dispatch({ type: 'RENEW_REQUEST_ID' });
         }
         setRenderError(
           mapUnknownErrorMessage(error, 'Could not export and save the note image right now.'),
@@ -290,6 +299,7 @@ export function CreateNotePage() {
             onEditedNoteChange={(note) => dispatch({ type: 'SET_EDITED_NOTE', note })}
             onTemplateChange={(templateId) => dispatch({ type: 'SET_TEMPLATE', templateId })}
             onFontStyleChange={(fontStyleId) => dispatch({ type: 'SET_FONT_STYLE', fontStyleId })}
+            onImageFormatChange={() => dispatch({ type: 'RENEW_REQUEST_ID' })}
             onGenerate={(previewElement, format) => void handleRenderNote(previewElement, format)}
             onOpenDownloadModal={() => setDownloadModalOpen(true)}
             onOpenTopUp={() => setTopUpOpen(true)}
