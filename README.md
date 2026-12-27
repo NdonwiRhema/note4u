@@ -9,13 +9,14 @@ A refined, responsive web application that helps a sender turn heartfelt thought
 ## Architecture Highlights
 
 - **Frontend (`src/`)**: Vite, React 19, TypeScript (strict), Tailwind CSS v4, Framer Motion, React Router, TanStack Query, React Hook Form + Zod, Lucide icons. Signup atomically creates the Firestore profile and five-token welcome ledger entry in the authenticated client flow, guarded by Firestore rules.
-- **Client AI (`firebase/ai`)**: Supported Firebase AI Logic client SDK backed by the Gemini Developer API, without App Check — no privileged Gemini API key in browser code.
+- **Client AI (Gemini Developer API REST)**: Message drafting calls Google's `generativelanguage.googleapis.com` endpoint directly from the browser. `VITE_GEMINI_API_KEY` is public in the built app and must be restricted by website referrer, API, and quota.
+- **Note images**: The browser exports the live preview as a 1600×1600 PNG or JPEG and uploads it to Firebase Storage. A small authenticated callable validates the upload, saves the note record, and deducts one token atomically; the server no longer generates or composes note images.
 - **Backend (`functions/`)**: Firebase Cloud Functions v2 (TypeScript) featuring:
-  - `generateNoteImage` — Auth + rate limit + Zod + idempotent token **reserve → render → commit / refund** + blank background cache (Gemini image model with bundled fallback `functions/assets/blank-note-paper.jpg`) + deterministic **Sharp + SVG** exact text composition (1600×1600 sRGB PNG).
-  - `reconcileStaleGenerations` — scheduled safety net refunding stuck reservations.
+  - `saveNoteImage` — rate-limited, idempotent note persistence and secure token charging after the client upload.
+  - `reconcileStaleGenerations` — scheduled safety net retained for any legacy reservations during rollout.
   - `createCheckout` — server-controlled Polar checkout session creation.
   - `polarWebhook` — signature-verified (`@polar-sh/sdk/2026-10` `webhooks.validateEvent` over `req.rawBody`), deduplicated Polar webhook fulfillment.
-- **Security**: Restrictive `firestore.rules` & `storage.rules` (clients cannot modify balances, ledger entries, tiers, or Polar IDs).
+- **Security**: Restrictive `firestore.rules` & `storage.rules` (clients cannot modify balances, ledger entries, tiers, or Polar IDs; note uploads are owner-scoped and limited to PNG/JPEG files under 10 MB).
 
 See [`docs/`](docs/) for detailed documentation:
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
@@ -38,7 +39,7 @@ npm --prefix functions install
 ```bash
 cp .env.example .env
 ```
-Populate only **public** Firebase client variables (`VITE_FIREBASE_*`). Never place server secrets in `VITE_*` variables.
+Populate the Firebase client variables (`VITE_FIREBASE_*`) and `VITE_GEMINI_API_KEY`. The Gemini key is exposed in the browser bundle and network requests; restrict it to your site and the Generative Language API. Never put service-account credentials or other privileged server secrets in `VITE_*` variables.
 
 ### 3. Run the app
 ```bash
@@ -57,19 +58,19 @@ npm run emulators
 ## Required Production Credentials & Configuration
 
 Before deploying live, configure:
-1. **Firebase Project** (Blaze plan) with Auth (Google + Email/Password), Firestore, Storage, and Firebase AI Logic enabled.
+1. **Firebase Project** (Blaze plan) with Auth (Google + Email/Password), Firestore, and Storage enabled.
 2. **Firebase Functions Secrets**:
-   - `GEMINI_API_KEY` (for server-side blank paper background generation)
    - `POLAR_ACCESS_TOKEN`
    - `POLAR_WEBHOOK_SECRET`
-3. **Firebase Functions Env Vars** (`functions/.env.<project-id>`):
+3. **Browser environment**: Set `VITE_GEMINI_API_KEY` to a Google AI Studio API key and restrict it to your deployed site and the Generative Language API. This key is public by design when used by the browser.
+4. **Firebase Functions Env Vars** (`functions/.env.<project-id>`):
    - `APP_URL`
    - `POLAR_ENVIRONMENT` (`sandbox` | `production`)
    - `POLAR_PRODUCT_ID_STARTER_PACK`
    - `POLAR_PRODUCT_ID_CREATOR_PACK`
-4. Create the two one-time Polar products with fixed prices in USD, EUR, GBP, and INR. Polar uses the buyer's location to select the currency; the Functions checkout forwards the buyer IP.
+5. Create the two one-time Polar products with fixed prices in USD, EUR, GBP, and INR. Polar uses the buyer's location to select the currency; the Functions checkout forwards the buyer IP.
 
-> **Important:** The blank ivory-on-walnut background image is already bundled in `public/images/blank-note-paper.jpg` and `functions/assets/blank-note-paper.jpg`, so local previews and server fallback rendering work immediately. For consistent handwriting glyph rendering on Linux Cloud Functions containers, you can also install OFL `.ttf` fonts (`Kalam`, `Caveat`, `Patrick Hand`) in the container font path or bundle them with fontconfig inside `functions/assets/fonts/`.
+> **Note:** Note images are exported from the browser preview; no server-side Gemini image key or image-rendering dependency is needed.
 
 ---
 

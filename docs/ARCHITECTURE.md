@@ -5,8 +5,8 @@
 **Note You Deserve** is a production-minded web application built with **Vite, React, TypeScript (strict mode), Tailwind CSS, Firebase, Google Gemini, and Polar**. It helps a sender turn raw, heartfelt feelings into a concise personal New Year note and render the exact approved words onto a warm, textured ivory paper sheet resting on polished dark wood.
 
 The architecture strictly separates:
-- **Client UI & editorial experience** (`src/`) — public landing page, Firebase Auth, guided creation workspace, Firebase AI Logic (`firebase/ai`) client-side message generation, wallet/billing views, desktop download modal, and mobile Web Share API flow.
-- **Authoritative backend** (`functions/`) — Firebase Cloud Functions v2 (TypeScript) handling token ledger transactions, server-side Gemini background image generation and caching, deterministic SVG + Sharp text composition onto blank paper, Firebase Storage persistence, Polar checkout session creation, and signature-verified Polar webhook processing.
+- **Client UI & editorial experience** (`src/`) — public landing page, Firebase Auth, guided creation workspace, direct Gemini Developer API REST message generation, wallet/billing views, desktop download modal, and mobile Web Share API flow.
+- **Authoritative backend** (`functions/`) — Firebase Cloud Functions v2 (TypeScript) handling secure token ledger transactions and note metadata persistence, Polar checkout session creation, and signature-verified Polar webhook processing. Note images are composed from the live browser preview and uploaded directly to Firebase Storage.
 
 ---
 
@@ -16,8 +16,8 @@ The architecture strictly separates:
 flowchart LR
   subgraph Client["React SPA (Netlify)"]
     UI["Landing & Guided Workspace"]
-    Auth["Firebase Auth + App Check"]
-    AI["Firebase AI Logic (firebase/ai)"]
+    Auth["Firebase Auth"]
+    AI["Gemini Developer API REST"]
     TQ["TanStack Query + Draft Reducer"]
   end
 
@@ -28,8 +28,7 @@ flowchart LR
   end
 
   subgraph External["External Services"]
-    GeminiC["Gemini Developer API (via Firebase AI Logic)"]
-    GeminiS["Gemini Image Gen / Imagen (Server Secret)"]
+    GeminiC["Gemini Developer API"]
     Polar["Polar (Checkouts & Webhooks)"]
   end
 
@@ -39,7 +38,6 @@ flowchart LR
   TQ --> FS
   CF --> FS
   CF --> ST
-  CF --> GeminiS
   CF --> Polar
   Polar -- "Signed Webhook (raw body)" --> CF
 ```
@@ -48,47 +46,41 @@ flowchart LR
 
 ## 3. Core Flows
 
-### 3.1 Message Generation (Client-Side via Firebase AI Logic)
+### 3.1 Message Generation (Client-Side Gemini REST)
 
 1. User enters optional recipient first name, raw intention text, and selects one of 12 emotional themes.
-2. `geminiMessageService` calls `getAI(firebaseApp, { backend: new GoogleAIBackend() })` and `getGenerativeModel()` with centralized configuration (`src/features/message-generation/config/modelConfig.ts`) and structured JSON output (`responseMimeType: 'application/json'`).
+2. `geminiMessageService` sends a REST `generateContent` request directly to `generativelanguage.googleapis.com` with centralized model configuration and structured JSON output.
 3. Every response is strictly parsed and validated against `messageOptionsResponseSchema` (Zod) before rendering.
-4. App Check protects the Firebase AI Logic endpoint in production. No privileged Gemini API key is embedded in the browser bundle.
+4. The browser uses `VITE_GEMINI_API_KEY`, which is public in the built application. Restrict it to the app's HTTP referrers, the Generative Language API, and appropriate quotas.
 5. Message drafting does **not** consume tokens in the MVP.
 
-### 3.2 Note Image Generation (Server-Side Authoritative Pipeline)
+### 3.2 Note Image Export and Save
 
 ```mermaid
 sequenceDiagram
   participant C as Client SPA
-  participant F as generateNoteImage (CF v2)
+  participant F as saveNoteImage (CF v2)
   participant DB as Firestore
-  participant BG as noteBackgroundService
-  participant COMP as noteCompositionService (Sharp + SVG)
   participant ST as Firebase Storage
 
-  C->>F: requestId (UUID), salutation, body, closing, signOff, themeId, templateId, fontStyleId
-  F->>F: Verify Auth, App Check, Zod schema, per-user rate limit
-  F->>DB: Transaction: check idempotency by requestId, verify balance, reserve tokens (status=reserved)
-  F->>BG: Get cached blank paper-on-wood background (or generate via Gemini server SDK / fallback template)
-  F->>COMP: Measure font width, wrap lines, dynamically fit size within legibility floor, composite exact text via SVG + Sharp
-  F->>ST: Upload 1600x1600 sRGB PNG
-  F->>DB: Transaction: commit reservation -> generation_charge, mark generation completed
-  F-->>C: { generationId, imageUrl, width, height, tokenBalanceAfter, status }
+  C->>C: Wait for handwriting fonts; capture the live preview as a 1600×1600 PNG or JPEG
+  C->>ST: Upload to the authenticated user's notes path
+  C->>F: requestId, note metadata, format, dimensions
+  F->>F: Verify Auth, schema, rate limit, uploaded object and content type
+  F->>DB: Transaction: check idempotency, deduct one token, save generation and ledger entry
+  F-->>C: { generationId, imageUrl, format, dimensions, tokenBalanceAfter, status }
 ```
 
-**Why exact text is NEVER drawn by the image model:**
-Image generation models can misspell, distort, or invent characters. The image model only produces (or falls back to) a **blank** textured ivory paper sheet on polished dark wood. `textLayoutService` and `noteCompositionService` render the exact approved text deterministically using a commercially licensed handwriting font bundled with Cloud Functions (e.g. Caveat / Kalam / Cormorant / Patrick Hand style — bundled OFL TTF/OTF font files for consistent server-side glyph metrics).
+The exported image is a capture of the exact live preview, including its selected handwriting style and the text the user approved. The server does not generate or compose the image. Storage rules restrict uploads to the signed-in user's path, PNG/JPEG content types, and a 10 MB maximum. The callable only persists metadata and performs the trusted token transaction.
 
 ### 3.3 Token Economy & Transactional Safety
 
 - All balances live in `users/{uid}.tokenBalance` and are strictly read-only to clients.
 - Every balance mutation appends an immutable audit record to `users/{uid}/tokenTransactions/{transactionId}`.
-- Image generation uses **reserve → process → commit / refund** inside Firestore transactions:
-  - Generation statuses: `pending` → `reserved` → `processing` → `completed` | `failed` | `refunded`.
+- Saving an exported note deducts its token and creates the completed generation and ledger entry atomically.
   - Duplicate `requestId` calls return the existing generation record without double-charging.
-  - Terminal failures automatically release/refund the reserved tokens once (idempotently keyed by `refund:${generationId}`).
-  - A reconciliation helper/scheduled function handles stuck `reserved` / `processing` records beyond a timeout window.
+  - If the wallet has insufficient tokens, the uploaded file is removed and no generation is saved.
+  - The reconciliation helper remains temporarily for reservations created by older deployed rendering code.
 
 ### 3.4 Polar Checkout & Webhook Fulfillment
 
@@ -102,28 +94,21 @@ Image generation models can misspell, distort, or invent characters. The image m
 ## 4. Security Boundaries
 
 - **Authentication**: Firebase Auth (Google Sign-In + Email/Password + password reset).
-- **App Check**: Enabled on client and enforced on callable functions in production (configurable via env for emulator development).
-- **Firestore Rules**: Owner read-only on `users/{uid}`, `tokenTransactions`, and `generations`. All writes to entitlement, ledger, billing, webhook, and background cache collections are denied to clients (Admin SDK only).
-- **Storage Rules**: Owner read-only on `users/{uid}/notes/*`. Uploads are server-only.
-- **Secrets**: `GEMINI_API_KEY`, `POLAR_ACCESS_TOKEN`, `POLAR_WEBHOOK_SECRET` are declared via Firebase Functions `defineSecret(...)` and never prefixed with `VITE_`.
+- **Firestore Rules**: Owner read-only on `users/{uid}`, `tokenTransactions`, and `generations`. Writes to entitlements, ledger, and billing collections are denied to clients; the `saveNoteImage` callable writes saved-note records using the Admin SDK.
+- **Storage Rules**: Users can read their own note images, create owner-scoped PNG/JPEG uploads up to 10 MB, and delete their own images; updates are denied.
+- **Secrets**: `POLAR_ACCESS_TOKEN` and `POLAR_WEBHOOK_SECRET` are Firebase Functions secrets. Gemini message drafting uses an explicitly public, restricted browser key.
 - **Privacy**: Logs never print full private note messages or secrets; only opaque IDs, status transitions, and safe error codes.
 
 ---
 
-## 5. Future Extension: Writing Video Renderer
-
-`noteCompositionService` operates behind a renderer interface (`NoteRendererInput` -> `NoteRendererOutput`) so an animated stroke/writing video renderer can be added as a sibling service later without altering auth, billing, token reservation, or storage orchestration.
-
----
-
-## 6. Key Directory Layout
+## 5. Key Directory Layout
 
 - `src/app/` — App shell, router, providers, public & workspace layouts
 - `src/components/` — Reusable UI primitives, feedback dialogs/toasts, shared layout blocks
 - `src/features/` — `auth`, `note-creation`, `message-generation`, `note-rendering`, `wallet`, `billing`
-- `src/lib/` — Firebase client, Firebase AI Logic wrapper, config, constants, formatters, helpers
-- `functions/src/config/` — Centralized server config, product catalog, models, templates
-- `functions/src/modules/` — `image-generation`, `billing`, `wallet`, `users`
+- `src/lib/` — Firebase client, config, constants, formatters, helpers
+- `functions/src/config/` — Centralized server config and product catalog
+- `functions/src/modules/` — note image persistence, `billing`, `wallet`, `users`
 - `functions/src/shared/` — Admin SDK singleton, errors, validation, logging, rate limiting
 - `tests/` — Unit, integration (emulator-ready), and E2E (Playwright) tests
 - `docs/` — Schema, billing, AI prompts, and deployment documentation

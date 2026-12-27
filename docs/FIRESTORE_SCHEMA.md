@@ -35,12 +35,12 @@ Append-only audit ledger. Writes are server-only except the fixed five-token sig
 | `metadata` | `Record<string, string \| number \| boolean>` | Minimal non-sensitive context (never raw private notes) |
 
 ### `users/{uid}/generations/{generationId}`
-One document per note image generation attempt. `generationId` is derived deterministically from `requestId` (`gen_${sha256(uid + ':' + requestId).slice(0, 24)}`) for rock-solid idempotency.
+One document per saved note image. `generationId` is derived deterministically from `requestId` (`gen_${sha256(uid + ':' + requestId).slice(0, 24)}`) for idempotency.
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `requestId` | `string` | Client-supplied UUID |
-| `status` | `'pending' \| 'reserved' \| 'processing' \| 'completed' \| 'failed' \| 'refunded'` | State machine status |
+| `status` | `'completed'` for new notes; older state values remain for migrated records | Save status |
 | `themeId` | `string` | Selected emotional theme ID |
 | `recipientName` | `string \| null` | Optional first name |
 | `salutation` | `string \| null` | Optional salutation rendered on the note |
@@ -49,11 +49,12 @@ One document per note image generation attempt. `generationId` is derived determ
 | `signOff` | `string \| null` | Optional sender sign-off |
 | `templateId` | `string` | Blank background template ID |
 | `fontStyleId` | `string` | Handwriting font style ID |
-| `storagePath` | `string \| null` | Firebase Storage path (`users/{uid}/notes/{generationId}.png`) |
-| `imageWidth` | `number \| null` | Final PNG width (default `1600`) |
-| `imageHeight` | `number \| null` | Final PNG height (default `1600`) |
-| `tokenCost` | `number` | Token cost reserved/charged |
-| `backgroundSource` | `'cache' \| 'gemini' \| 'fallback' \| null` | How the blank background was obtained |
+| `storagePath` | `string \| null` | Firebase Storage path (`users/{uid}/notes/{requestId}.{png\|jpeg}`) |
+| `imageWidth` | `number \| null` | Exported image width (`1600`) |
+| `imageHeight` | `number \| null` | Exported image height (`1600`) |
+| `imageFormat` | `'png' \| 'jpeg'` | Browser-exported image format |
+| `tokenCost` | `number` | Token cost charged atomically with the saved record |
+| `backgroundSource` | legacy field | Present only on records created by the former server renderer |
 | `createdAt` | `Timestamp` | Request start time |
 | `updatedAt` | `Timestamp` | Last transition time |
 | `completedAt` | `Timestamp \| null` | Completion time |
@@ -66,12 +67,12 @@ Webhook idempotency registry. **Strictly server-only.**
 Verified Polar order/renewal grants linked by `firebaseUid`. Owner read-only; server writes.
 
 ### `noteBackgrounds/{backgroundId}`
-Metadata for cached blank paper-on-polished-wood background images stored in Firebase Storage (`backgrounds/{backgroundId}.png`).
+Legacy metadata from the former server-side background-image cache; new notes do not use this collection.
 
 ---
 
 ## Retention & Privacy
 
 - Users can delete individual generation metadata records (`users/{uid}/generations/{generationId}`) from their account.
-- Full account deletion can be triggered server-side (removing profile, generations, and Storage PNGs) while preserving legally required anonymized billing/payment records in `polarPurchases`.
+- Full account deletion can be triggered server-side (removing profile, generations, and Storage note images) while preserving legally required anonymized billing/payment records in `polarPurchases`.
 - Application logs never emit full private `messageText` or `intention`.

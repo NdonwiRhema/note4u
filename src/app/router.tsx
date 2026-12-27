@@ -31,7 +31,7 @@ export const router = createBrowserRouter([
               },
               {
                 heading: 'Tokens & billing',
-                body: 'Tokens are granted exclusively after server-verified Polar payment events. Failed image renders automatically refund reserved tokens. Replace this placeholder copy with your finalized legal terms before launch.',
+                body: 'Tokens are granted after server-verified Polar payments. Saving an exported note image costs one token; note images are rendered in your browser and saved to your account. Replace this placeholder copy with your finalized legal terms before launch.',
               },
             ]}
           />

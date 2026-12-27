@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import type { Ref } from 'react';
 import { cn } from '@/lib/utils/cn';
 import { HANDWRITING_STYLES, type HandwritingStyleId } from '@/lib/constants/noteTemplates';
 
@@ -12,6 +13,7 @@ export interface NotePaperPreviewProps {
   caption?: string;
   className?: string;
   animate?: boolean;
+  captureRef?: Ref<HTMLDivElement>;
 }
 
 /**
@@ -35,6 +37,7 @@ export function NotePaperPreview({
   caption,
   className,
   animate = false,
+  captureRef,
 }: NotePaperPreviewProps) {
   const fontClass =
     HANDWRITING_STYLES.find((style) => style.id === fontStyleId)?.cssClass ??
@@ -59,7 +62,10 @@ export function NotePaperPreview({
 
   return (
     <figure className={cn('w-full', className)}>
-      <div className="relative aspect-square w-full overflow-hidden rounded-[var(--radius-xl)] wood-surface shadow-[var(--shadow-lg)]">
+      <div
+        ref={captureRef}
+        className="relative aspect-square w-full overflow-hidden rounded-[var(--radius-xl)] wood-surface shadow-[var(--shadow-lg)]"
+      >
         {imageUrl ? (
           <img
             src={imageUrl}

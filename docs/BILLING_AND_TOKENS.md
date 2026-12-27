@@ -5,29 +5,19 @@
 - **Server-authoritative balances**: Clients never write `tokenBalance`, `tierId`, `subscriptionStatus`, or Polar IDs.
 - **Append-only ledger**: Every balance change creates a matching document inside `users/{uid}/tokenTransactions`.
 - **Signup bonus**: First profile creation grants five tokens and writes a `signup_bonus` ledger entry atomically in a Firestore transaction from the authenticated client flow. Firestore rules permit only the fixed initial free-tier balance.
-- **Exact-once token charging**: Image generation uses **reserve → process → commit / refund** inside Firestore transactions.
+- **Exact-once token charging**: Saving a client-exported note and deducting its token happen atomically inside a Firestore transaction.
 - **Zero-trust client redirects**: The `/billing/return` page never assumes payment succeeded. It waits for Firestore to reflect the verified webhook update.
 
 ---
 
 ## 2. Token Lifecycle State Machine
 
-```text
-  pending --> reserved --> processing --> completed (charge finalized)
-                  |            |
-                  +------------+--> failed --> refunded (tokens restored once)
-```
+1. The client captures the approved live preview and uploads the PNG/JPEG to the owner's Storage path.
+2. The authenticated `saveNoteImage` callable validates the uploaded object and request, then checks idempotency and the user's balance in a Firestore transaction.
+3. The same transaction deducts one token, creates a completed generation record, and adds a `generation_charge` ledger entry with `amount = -tokenCost`.
+4. Repeated requests return the existing generation without a second charge. If a user has insufficient tokens, the client removes the uncharged upload.
 
-1. **Reserve (`reserveTokens`)**:
-   - Checks idempotency by `generationId`.
-   - If a generation record already exists for `requestId`, returns the existing record without touching tokens.
-   - Otherwise, verifies `tokenBalance >= tokenCost`, decrements `tokenBalance`, increments `reservedTokens`, sets `status = 'reserved'`, and appends a `reservation` ledger entry with `amount = -tokenCost`.
-2. **Commit (`commitTokens`)**:
-   - Runs after PNG upload to Firebase Storage succeeds.
-   - Atomically decrements `reservedTokens`, sets `status = 'completed'`, sets `storagePath`, `imageWidth`, `imageHeight`, `completedAt`, and appends a `generation_charge` ledger entry with `amount = 0` (confirming the already-deducted reservation as finalized).
-3. **Refund (`refundTokens`)**:
-   - Runs on terminal failure (validation error, rendering failure, storage upload error) or stale reservation reconciliation.
-   - Atomically restores `tokenBalance += tokenCost`, decrements `reservedTokens`, sets `status = 'refunded'`, and appends a `refund` ledger entry with `amount = +tokenCost` keyed by `refund:${generationId}` so retries can never refund twice.
+The scheduled stale-reservation reconciler is retained temporarily to refund in-flight reservations created by older deployed rendering code. New note saves do not reserve tokens.
 
 ---
 

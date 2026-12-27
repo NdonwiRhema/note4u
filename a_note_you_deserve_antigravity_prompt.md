@@ -59,14 +59,13 @@ Use current stable versions compatible with one another. Avoid deprecated packag
 - Cloud Firestore
 - Firebase Cloud Functions (TypeScript, second generation where supported)
 - Firebase Storage for generated assets
-- Firebase App Check
 - Firebase Emulator Suite for local development and tests
 
 ### AI
 - Google Gemini models.
-- Client-side message generation must use the supported Firebase AI Logic client SDK with Firebase App Check where available, rather than embedding a privileged Gemini API key in browser code.
-- If direct Gemini API access from the browser is explicitly configured, clearly document that any browser-exposed key is public and restrict it appropriately. Never place service-account credentials or privileged server keys in frontend environment variables.
-- Server-side image generation must call Gemini through a Firebase Function using server-side secrets/configuration.
+- Client-side message generation calls the Gemini Developer API REST endpoint directly with `VITE_GEMINI_API_KEY`. Treat this browser key as public and restrict it to the app's HTTP referrers, the Generative Language API, and appropriate quotas.
+- Never place service-account credentials or privileged server keys in frontend environment variables. No server-side Gemini image-generation key is used.
+- Note images must be exported from the exact browser preview as PNG or JPEG; do not add server-side image generation or composition. Keep the authenticated save callable for token charging and Firestore metadata.
 - Keep model names and generation settings in centralized configuration so they can be changed without editing feature components.
 
 ### Payments
@@ -210,7 +209,7 @@ Validate input length and provide helpful limits. Do not silently truncate user 
 
 #### Stage 2 — Message options
 
-Call Gemini from the client using the supported Firebase AI Logic SDK and App Check.
+Call the Gemini Developer API REST `generateContent` endpoint directly from the client.
 
 Generate 3–4 alternative messages from:
 - Recipient name, if supplied.
@@ -314,100 +313,18 @@ The UI should allow regeneration without losing the user's original input or sel
 
 ---
 
-## 6. Server-side image generation and composition
+## 6. Client-side note image export and save
 
-This is a critical architectural requirement.
+The browser must export the existing live note preview rather than call a server image renderer or image-generation model.
 
-**The server must produce the final image.** The browser must not call the privileged image-generation API directly.
+1. Wait for the selected handwriting fonts to load, then capture the preview as a 1600×1600 PNG or JPEG.
+2. Offer both PNG and JPEG download/share formats and preserve the exact visible text and style.
+3. Upload the exported file to the signed-in user's Storage path using the Firebase client SDK. Storage rules must restrict the path to the owner, allow only PNG/JPEG, and limit file size.
+4. Call the authenticated `saveNoteImage` Function with the request ID, note metadata, image format, and dimensions.
+5. The Function validates the upload and request, enforces idempotency, deducts one token, writes the saved-note record, and appends the ledger entry in a single Firestore transaction.
+6. Never trust client writes to token balances, ledger entries, or generation records. If the balance is insufficient, remove the uncharged upload.
 
-Implement a Firebase Callable Function or authenticated HTTPS Function such as:
-
-`generateNoteImage`
-
-Input:
-- `requestId` (client-generated UUID for idempotency)
-- Recipient name / salutation if used
-- Final approved message text
-- Closing/sign-off
-- Selected visual theme/template identifier
-- Optional handwriting style identifier
-
-Server responsibilities:
-1. Verify Firebase Authentication.
-2. Verify Firebase App Check where supported.
-3. Validate and sanitize all input.
-4. Enforce maximum message length and allowed template/style identifiers.
-5. Check the user's token balance using server-side Firestore data.
-6. Ensure the request has not already been processed.
-7. Reserve or deduct the required tokens transactionally.
-8. Generate or retrieve the visual paper-and-polished-wood background.
-9. Render the exact message text over the paper using a server-side image composition pipeline.
-10. Store the final image in Firebase Storage.
-11. Save generation metadata in Firestore.
-12. Return a short-lived or appropriately protected download URL and generation ID.
-
-### Important: exact text fidelity
-
-Do not ask an image model to draw the actual message text. Image models can misspell, duplicate, distort, or invent characters.
-
-Instead:
-- Use Gemini image generation on the server to create the paper-on-polished-wood background with a blank paper surface.
-- Use a deterministic server-side composition library to render the exact text over the blank paper.
-- Use a real handwriting font with a commercial-use license.
-- Use SVG or a server-side canvas/image library to lay out the text.
-- Wrap text based on measured font width and paper safe margins.
-- Calculate font size dynamically within defined minimum and maximum limits.
-- Maintain readable line spacing and paragraph spacing.
-- Ensure the salutation, message, and sign-off fit without clipping.
-- Never shrink text below a legibility threshold; if the message is too long, return a validation response asking the user to shorten it.
-- Keep text rendering separate from background generation so the background can be reused and the exact text remains crisp.
-
-Use a server-compatible image library such as Sharp for final compositing, with SVG overlays where appropriate. Confirm package compatibility with the Firebase Functions runtime.
-
-### Background generation
-
-Create a dedicated `noteBackgroundService` that:
-- Calls the configured Gemini image model server-side.
-- Requests a square, top-down or subtly angled composition.
-- Produces a warm ivory textured paper sheet with sharp, clearly visible edges.
-- Shows polished dark wood around all four sides.
-- Uses warm, soft, cinematic lighting.
-- Leaves the paper blank and unobstructed.
-- Includes no hands, pens, candles, envelopes, stamps, flowers, or other props.
-- Places the paper centrally with sufficient safe margins.
-
-If image generation fails:
-- Fall back to a locally stored, approved blank background template.
-- Do not fail the whole generation if the fallback is available.
-- Log the failure without exposing secrets or sensitive user content.
-
-Create a background cache keyed by template/version so repeated requests do not unnecessarily regenerate the same visual background.
-
-### Rendering output
-
-- PNG, square (e.g. 1600 × 1600 or higher).
-- sRGB color profile.
-- Crisp dark ink.
-- Proper safe margins.
-- No watermark unless a configurable subtle product mark is explicitly enabled.
-- Ensure the final image is suitable for WhatsApp sharing and saving.
-
-### Token transaction safety
-
-Do not permanently charge a user if image generation fails.
-
-Use a safe reservation/commit/refund pattern:
-- Create an idempotent generation record.
-- Reserve tokens transactionally.
-- Generate and upload the image.
-- Commit the token deduction on success.
-- Release/refund the reservation on terminal failure.
-- Ensure retries cannot double-charge.
-- Use Firestore transactions and a clearly defined generation status state machine.
-- Include reconciliation handling for interrupted function executions.
-
-Suggested generation statuses:
-`pending`, `reserved`, `processing`, `completed`, `failed`, `refunded`.
+Keep server Functions for secure payment checkout, webhook fulfillment, and token accounting. Do not restore server-side image generation, Sharp/SVG composition, or Gemini image credentials.
 
 ---
 
@@ -555,7 +472,6 @@ Requirements:
 - Generation creation and status changes are server-controlled.
 - Generated image access is limited to the owner or served through appropriately scoped download URLs.
 - Validate content type and size for Storage uploads.
-- Use Firebase App Check.
 - Apply rate limits to expensive generation and checkout endpoints.
 - Validate every callable function input with Zod or equivalent.
 - Never expose secrets in frontend environment variables.
@@ -629,8 +545,7 @@ a-note-you-deserve/
 │   │   ├── firebase/
 │   │   │   ├── client.ts
 │   │   │   ├── auth.ts
-│   │   │   ├── firestore.ts
-│   │   │   └── appCheck.ts
+│   │   │   └── firestore.ts
 │   │   ├── ai/
 │   │   │   └── firebaseAi.ts
 │   │   ├── api/
@@ -651,10 +566,7 @@ a-note-you-deserve/
 │       ├── config/
 │       ├── modules/
 │       │   ├── image-generation/
-│       │   │   ├── generateNoteImage.ts
-│       │   │   ├── noteBackgroundService.ts
-│       │   │   ├── noteCompositionService.ts
-│       │   │   ├── textLayoutService.ts
+│       │   │   ├── saveNoteImage.ts
 │       │   │   └── schemas/
 │       │   ├── billing/
 │       │   │   ├── createCheckout.ts
@@ -850,7 +762,7 @@ Provide:
 - Clear README with setup and run instructions.
 - `.env.example` containing variable names only, never secrets.
 - Firebase project setup instructions.
-- Gemini/Firebase AI Logic configuration instructions.
+- Gemini API key setup and browser-key restriction instructions.
 - Polar product and webhook setup instructions.
 - Local emulator instructions.
 - Deployment instructions.
@@ -875,7 +787,7 @@ Ensure the app passes linting, TypeScript checks, and production build.
 
 ## 16. Environment variables and secrets
 
-Frontend configuration may include only public Firebase client configuration and public product identifiers.
+Frontend configuration may include public Firebase client configuration, public product identifiers, and the explicitly public Gemini API key used for browser-side REST calls.
 
 Example frontend variables:
 - `VITE_FIREBASE_API_KEY`
@@ -883,18 +795,19 @@ Example frontend variables:
 - `VITE_FIREBASE_PROJECT_ID`
 - `VITE_FIREBASE_STORAGE_BUCKET`
 - `VITE_FIREBASE_APP_ID`
+- `VITE_GEMINI_API_KEY` (public; restrict by HTTP referrer, API, and quota)
+- `VITE_GEMINI_MODEL`
 - `VITE_POLAR_ENVIRONMENT`
 - `VITE_APP_URL`
 
-Do not put Gemini privileged API keys, Polar access tokens, Polar webhook secrets, or service-account credentials in `VITE_` variables.
+Do not put the server-side `GEMINI_API_KEY`, Polar access tokens, Polar webhook secrets, or service-account credentials in `VITE_` variables.
 
 Use Firebase Functions secrets for:
-- Server-side Gemini API key, if required by the chosen server integration.
 - Polar access token.
 - Polar webhook secret.
 - Any other server-only credentials.
 
-Prefer Firebase AI Logic's supported client setup for browser-side message generation and App Check protection. Verify current SDK support and document any configuration limitations rather than inventing APIs.
+Use the Gemini Developer API REST endpoint for browser-side message generation. Document the public-key exposure and required key restrictions; never place privileged server credentials in the client.
 
 ---
 
@@ -940,7 +853,6 @@ Build in deliberate, working increments. Do not attempt to generate every file i
 
 ### Phase 6 — Hardening
 - Firestore/Storage rules.
-- App Check.
 - Rate limiting and abuse controls.
 - Tests.
 - Accessibility and responsive review.
@@ -961,7 +873,7 @@ The application is not complete until all of the following are true:
 1. A visitor can understand the product and start creating a note.
 2. An unauthenticated visitor is prompted to sign in without losing their intended flow.
 3. An authenticated user can enter a recipient name, personal intention, and emotional theme.
-4. Gemini returns 3–4 validated message options through the client-side Firebase AI Logic integration.
+4. Gemini returns 3–4 validated message options through the direct client-side Gemini REST integration.
 5. The user can select, edit, and confirm a message.
 6. The UI displays the image-generation token cost and current balance.
 7. The server independently validates identity, input, request idempotency, and token balance.

@@ -53,14 +53,21 @@ export function createIdempotencyKey(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-export function buildNoteFileName(recipientName?: string | null, date = new Date()): string {
+export function buildNoteFileName(
+  recipientName?: string | null,
+  date = new Date(),
+  format: 'png' | 'jpeg' = 'png',
+): string {
   const safeName = (recipientName ?? '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 28);
   const stamp = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  return safeName ? `note-for-${safeName}-${stamp}.png` : `note-you-deserve-${stamp}.png`;
+  const extension = format === 'jpeg' ? 'jpg' : 'png';
+  return safeName
+    ? `note-for-${safeName}-${stamp}.${extension}`
+    : `note-you-deserve-${stamp}.${extension}`;
 }
 
 export function estimateNoteWordCount(parts: Array<string | null | undefined>): number {

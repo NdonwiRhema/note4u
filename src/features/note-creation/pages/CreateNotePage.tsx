@@ -20,7 +20,10 @@ import { useGenerateMessages } from '@/features/message-generation/hooks/useGene
 import type { MessageOption } from '@/features/message-generation/types/message';
 import { useGenerateNoteImage } from '@/features/note-rendering/hooks/useGenerateNoteImage';
 import { NoteDownloadModal } from '@/features/note-rendering/components/NoteDownloadModal';
-import type { GenerateNoteImageResponse } from '@/features/note-rendering/types/note';
+import type {
+  GenerateNoteImageResponse,
+  NoteImageFormat,
+} from '@/features/note-rendering/types/note';
 import { InsufficientTokensDialog } from '@/features/billing/components/InsufficientTokensDialog';
 import { APP_ERROR_CODES, AppError, mapUnknownErrorMessage } from '@/lib/constants/errorCodes';
 import { THEME_IDS, type EmotionalThemeId } from '@/lib/constants/themes';
@@ -134,7 +137,7 @@ function draftReducer(state: CreationDraftState, action: Action): CreationDraftS
 }
 
 export function CreateNotePage() {
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
   const { pushToast } = useToast();
   const [searchParams] = useSearchParams();
 
@@ -181,42 +184,56 @@ export function CreateNotePage() {
     [state.themeId, state.recipientName, state.intention, generateMessagesMutation],
   );
 
-  const handleRenderNote = useCallback(async () => {
-    if (!state.themeId) return;
-    if (tokenBalance < NOTE_LIMITS.noteImageTokenCost) {
-      setTopUpOpen(true);
-      return;
-    }
-
-    setRenderError(null);
-    try {
-      const response = await generateNoteImageMutation.mutateAsync({
-        requestId: state.requestId || createIdempotencyKey(),
-        recipientName: state.recipientName.trim() || null,
-        salutation: state.editedNote.salutation.trim() || null,
-        messageText: state.editedNote.body.trim(),
-        closing: state.editedNote.closing.trim() || null,
-        signOff: state.editedNote.signOff.trim() || null,
-        themeId: state.themeId,
-        templateId: state.templateId,
-        fontStyleId: state.fontStyleId,
-      });
-      dispatch({ type: 'SET_GENERATED', note: response });
-      pushToast({
-        tone: 'success',
-        title: 'Your note is ready',
-        description: 'Preview, download, or share your handwritten image.',
-      });
-    } catch (error) {
-      if (error instanceof AppError && error.code === APP_ERROR_CODES.INSUFFICIENT_TOKENS) {
+  const handleRenderNote = useCallback(
+    async (previewElement: HTMLDivElement, imageFormat: NoteImageFormat) => {
+      if (!state.themeId) return;
+      if (!user) {
+        setRenderError('Please sign in to save your note.');
+        return;
+      }
+      if (tokenBalance < NOTE_LIMITS.noteImageTokenCost) {
         setTopUpOpen(true);
         return;
       }
-      setRenderError(
-        mapUnknownErrorMessage(error, 'Could not render the note image right now.'),
-      );
-    }
-  }, [state, tokenBalance, generateNoteImageMutation, pushToast]);
+
+      setRenderError(null);
+      try {
+        const response = await generateNoteImageMutation.mutateAsync({
+          uid: user.uid,
+          previewElement,
+          request: {
+            requestId: state.requestId || createIdempotencyKey(),
+            recipientName: state.recipientName.trim() || null,
+            salutation: state.editedNote.salutation.trim() || null,
+            messageText: state.editedNote.body.trim(),
+            closing: state.editedNote.closing.trim() || null,
+            signOff: state.editedNote.signOff.trim() || null,
+            themeId: state.themeId,
+            templateId: state.templateId,
+            fontStyleId: state.fontStyleId,
+            imageFormat,
+            width: 1600,
+            height: 1600,
+          },
+        });
+        dispatch({ type: 'SET_GENERATED', note: response });
+        pushToast({
+          tone: 'success',
+          title: 'Your note is ready',
+          description: 'Preview, download, or share your handwritten image.',
+        });
+      } catch (error) {
+        if (error instanceof AppError && error.code === APP_ERROR_CODES.INSUFFICIENT_TOKENS) {
+          setTopUpOpen(true);
+          return;
+        }
+        setRenderError(
+          mapUnknownErrorMessage(error, 'Could not export and save the note image right now.'),
+        );
+      }
+    },
+    [state, tokenBalance, generateNoteImageMutation, pushToast, user],
+  );
 
   return (
     <div className="mx-auto max-w-[var(--container-max)] px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
@@ -273,7 +290,7 @@ export function CreateNotePage() {
             onEditedNoteChange={(note) => dispatch({ type: 'SET_EDITED_NOTE', note })}
             onTemplateChange={(templateId) => dispatch({ type: 'SET_TEMPLATE', templateId })}
             onFontStyleChange={(fontStyleId) => dispatch({ type: 'SET_FONT_STYLE', fontStyleId })}
-            onGenerate={() => void handleRenderNote()}
+            onGenerate={(previewElement, format) => void handleRenderNote(previewElement, format)}
             onOpenDownloadModal={() => setDownloadModalOpen(true)}
             onOpenTopUp={() => setTopUpOpen(true)}
             onBack={() => dispatch({ type: 'SET_STAGE', stage: 'options' })}
@@ -290,6 +307,7 @@ export function CreateNotePage() {
           recipientName={state.recipientName}
           width={state.generatedNote.width}
           height={state.generatedNote.height}
+          imageFormat={state.generatedNote.imageFormat}
         />
       )}
 

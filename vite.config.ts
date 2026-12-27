@@ -27,8 +27,6 @@ export default defineConfig({
             'firebase/firestore',
             'firebase/functions',
             'firebase/storage',
-            'firebase/app-check',
-            'firebase/ai',
           ],
           motion: ['framer-motion'],
           query: ['@tanstack/react-query'],

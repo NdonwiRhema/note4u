@@ -9,6 +9,8 @@ export type GenerationStatus =
   | 'failed'
   | 'refunded';
 
+export type NoteImageFormat = 'png' | 'jpeg';
+
 export interface GenerateNoteImageRequest {
   requestId: string;
   recipientName?: string | null;
@@ -19,6 +21,9 @@ export interface GenerateNoteImageRequest {
   themeId: EmotionalThemeId;
   templateId: NoteTemplateId;
   fontStyleId: HandwritingStyleId;
+  imageFormat: NoteImageFormat;
+  width: number;
+  height: number;
 }
 
 export interface GenerateNoteImageResponse {
@@ -27,6 +32,7 @@ export interface GenerateNoteImageResponse {
   imageUrl: string;
   width: number;
   height: number;
+  imageFormat: NoteImageFormat;
   tokenCost: number;
   tokenBalanceAfter: number;
   replayed?: boolean;
@@ -48,6 +54,7 @@ export interface SavedNoteRecord {
   imageUrl: string | null;
   imageWidth: number | null;
   imageHeight: number | null;
+  imageFormat: NoteImageFormat;
   tokenCost: number;
   createdAt: Date | null;
   completedAt: Date | null;

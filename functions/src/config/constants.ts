@@ -23,8 +23,6 @@ export const SERVER_LIMITS = {
   closingMaxLength: 80,
   signOffMaxLength: 50,
   noteImageTokenCost: 1,
-  outputWidth: 1600,
-  outputHeight: 1600,
   maxGenerationsPerMinute: 6,
   maxCheckoutsPerMinute: 5,
   staleReservationMinutes: 15,

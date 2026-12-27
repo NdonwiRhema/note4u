@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertCircle,
@@ -25,7 +26,10 @@ import {
 import { buildNoteFileName, formatTokenCount } from '@/lib/helpers/format';
 import { cn } from '@/lib/utils/cn';
 import type { NoteDraftFields } from '@/features/note-creation/types/creation';
-import type { GenerateNoteImageResponse } from '@/features/note-rendering/types/note';
+import type {
+  GenerateNoteImageResponse,
+  NoteImageFormat,
+} from '@/features/note-rendering/types/note';
 
 export interface RenderStepProps {
   recipientName: string;
@@ -39,7 +43,7 @@ export interface RenderStepProps {
   onEditedNoteChange: (next: NoteDraftFields) => void;
   onTemplateChange: (id: NoteTemplateId) => void;
   onFontStyleChange: (id: HandwritingStyleId) => void;
-  onGenerate: () => void;
+  onGenerate: (previewElement: HTMLDivElement, format: NoteImageFormat) => void;
   onOpenDownloadModal: () => void;
   onOpenTopUp: () => void;
   onBack: () => void;
@@ -64,10 +68,16 @@ export function RenderStep({
   onBack,
   onCreateAnother,
 }: RenderStepProps) {
+  const previewRef = useRef<HTMLDivElement>(null);
+  const [imageFormat, setImageFormat] = useState<NoteImageFormat>('png');
   const tokenCost = NOTE_LIMITS.noteImageTokenCost;
   const hasEnoughTokens = tokenBalance >= tokenCost;
   const isBodyTooLong = editedNote.body.length > NOTE_LIMITS.messageMaxLength;
-  const fileName = buildNoteFileName(recipientName);
+  const fileName = buildNoteFileName(
+    recipientName,
+    new Date(),
+    generatedNote?.imageFormat ?? imageFormat,
+  );
 
   return (
     <motion.div
@@ -99,10 +109,11 @@ export function RenderStep({
               signOff={editedNote.signOff}
               fontStyleId={fontStyleId}
               imageUrl={generatedNote?.imageUrl}
+              captureRef={previewRef}
               caption={
                 generatedNote
-                  ? `Rendered ${generatedNote.width}×${generatedNote.height} sRGB PNG`
-                  : 'Live typography preview — final PNG is rendered server-side at 1600×1600'
+                  ? `Rendered ${generatedNote.width}×${generatedNote.height} ${generatedNote.imageFormat.toUpperCase()}`
+                  : 'Live preview — export as a 1600×1600 PNG or JPEG'
               }
             />
             {generating && (
@@ -113,7 +124,7 @@ export function RenderStep({
                 <Loader2 className="h-8 w-8 animate-spin text-amber" aria-hidden="true" />
                 <p className="mt-4 font-display text-2xl">Setting ink onto paper…</p>
                 <p className="mt-1.5 max-w-xs text-xs text-ivory/80">
-                  Preparing your blank walnut background and placing every character precisely.
+                Exporting your preview and securely saving the finished image.
                 </p>
               </div>
             )}
@@ -123,7 +134,7 @@ export function RenderStep({
             <div className="flex flex-col gap-2.5 sm:flex-row">
               <Button size="lg" fullWidth onClick={onOpenDownloadModal}>
                 <Download className="h-4 w-4" aria-hidden="true" />
-                Preview & download PNG
+                Preview & download {generatedNote.imageFormat.toUpperCase()}
               </Button>
               <ShareNoteButton
                 imageUrl={generatedNote.imageUrl}
@@ -217,11 +228,11 @@ export function RenderStep({
               <div className="space-y-1">
                 <p className="flex items-center gap-1.5 text-sm font-medium text-ink">
                   <Coins className="h-4 w-4 text-amber" aria-hidden="true" />
-                  Cost to render: {formatTokenCount(tokenCost)}
+                  Cost to save image: {formatTokenCount(tokenCost)}
                 </p>
                 <p className="text-xs text-muted">
-                  Your balance: {formatTokenCount(tokenBalance)}. If rendering fails for any
-                  reason, your reservation is refunded automatically.
+                  Your balance: {formatTokenCount(tokenBalance)}. Tokens are charged only after
+                  the image is exported and saved.
                 </p>
               </div>
               {!hasEnoughTokens && (
@@ -248,6 +259,31 @@ export function RenderStep({
               </div>
             )}
 
+            {!generatedNote && (
+              <div className="mt-4 space-y-2">
+                <p className="text-xs font-medium text-muted">Image format</p>
+                <div className="flex gap-2" role="group" aria-label="Image format">
+                  {(['png', 'jpeg'] as const).map((format) => (
+                    <button
+                      key={format}
+                      type="button"
+                      aria-pressed={imageFormat === format}
+                      disabled={generating}
+                      onClick={() => setImageFormat(format)}
+                      className={cn(
+                        'rounded-[var(--radius-md)] border px-3 py-2 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+                        imageFormat === format
+                          ? 'border-amber bg-[var(--color-amber-soft)] text-ink'
+                          : 'border-border bg-paper/40 text-muted hover:border-border-strong',
+                      )}
+                    >
+                      {format.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
               {hasEnoughTokens ? (
                 <Button
@@ -255,7 +291,9 @@ export function RenderStep({
                   fullWidth
                   loading={generating}
                   disabled={!editedNote.body.trim() || isBodyTooLong}
-                  onClick={onGenerate}
+                  onClick={() => {
+                    if (previewRef.current) onGenerate(previewRef.current, imageFormat);
+                  }}
                 >
                   {generatedNote ? (
                     <>

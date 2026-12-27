@@ -157,6 +157,7 @@ export function SavedNotesPage() {
           recipientName={activeNote.recipientName}
           width={activeNote.imageWidth ?? 1600}
           height={activeNote.imageHeight ?? 1600}
+          imageFormat={activeNote.imageFormat}
         />
       )}
     </div>

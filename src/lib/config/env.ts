@@ -12,6 +12,7 @@ export interface EnvConfig {
   useEmulators: boolean;
   polarEnvironment: 'sandbox' | 'production';
   appUrl: string;
+  geminiApiKey: string;
   geminiModelOverride: string | null;
   isFirebaseConfigured: boolean;
 }
@@ -50,6 +51,7 @@ export const envConfig: EnvConfig = {
   useEmulators: readString('VITE_USE_FIREBASE_EMULATORS') === 'true',
   polarEnvironment: readString('VITE_POLAR_ENVIRONMENT') === 'production' ? 'production' : 'sandbox',
   appUrl: readString('VITE_APP_URL') || (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173'),
+  geminiApiKey: readString('VITE_GEMINI_API_KEY'),
   geminiModelOverride: readString('VITE_GEMINI_MODEL') || null,
   isFirebaseConfigured,
 };

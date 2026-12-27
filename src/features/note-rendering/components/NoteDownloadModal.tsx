@@ -6,6 +6,7 @@ import { useToast } from '@/components/feedback/ToastProvider';
 import { ShareNoteButton } from './ShareNoteButton';
 import { buildNoteFileName } from '@/lib/helpers/format';
 import { triggerImageDownload } from '@/lib/helpers/share';
+import type { NoteImageFormat } from '@/features/note-rendering/types/note';
 
 export interface NoteDownloadModalProps {
   open: boolean;
@@ -14,6 +15,7 @@ export interface NoteDownloadModalProps {
   recipientName?: string | null;
   width?: number;
   height?: number;
+  imageFormat?: NoteImageFormat;
 }
 
 export function NoteDownloadModal({
@@ -23,12 +25,13 @@ export function NoteDownloadModal({
   recipientName,
   width = 1600,
   height = 1600,
+  imageFormat = 'png',
 }: NoteDownloadModalProps) {
   const [downloading, setDownloading] = useState(false);
   const [copied, setCopied] = useState(false);
   const { pushToast } = useToast();
 
-  const fileName = buildNoteFileName(recipientName);
+  const fileName = buildNoteFileName(recipientName, new Date(), imageFormat);
 
   const handleDownload = async () => {
     setDownloading(true);
@@ -36,7 +39,7 @@ export function NoteDownloadModal({
       await triggerImageDownload(imageUrl, fileName);
       pushToast({
         tone: 'success',
-        title: 'PNG saved',
+        title: `${imageFormat.toUpperCase()} saved`,
         description: `${fileName} is ready to keep or send.`,
       });
     } catch {
@@ -70,7 +73,7 @@ export function NoteDownloadModal({
       open={open}
       onClose={onClose}
       title="Your handwritten note"
-      description={`${width}×${height} sRGB PNG — ready to save or send on WhatsApp.`}
+      description={`${width}×${height} sRGB ${imageFormat.toUpperCase()} — ready to save or share.`}
       maxWidthClass="max-w-xl"
     >
       <div className="space-y-5">
@@ -90,7 +93,7 @@ export function NoteDownloadModal({
             onClick={() => void handleDownload()}
           >
             <Download className="h-4 w-4" aria-hidden="true" />
-            Download PNG
+            Download {imageFormat.toUpperCase()}
           </Button>
           <ShareNoteButton imageUrl={imageUrl} fileName={fileName} fullWidth className="h-12" />
           <Button

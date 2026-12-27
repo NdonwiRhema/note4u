@@ -1,5 +1,6 @@
 import {
   collection,
+  getDoc,
   getDocs,
   limit,
   orderBy,
@@ -8,6 +9,9 @@ import {
   deleteDoc,
 } from 'firebase/firestore';
 import { getFirebaseDb } from '@/lib/firebase/firestore';
+import { getFirebaseStorage } from '@/lib/firebase/storage';
+import { FirebaseError } from 'firebase/app';
+import { deleteObject, ref } from 'firebase/storage';
 import { toDateFromUnknown } from '@/lib/helpers/format';
 import type { TokenTransaction, TokenTransactionType } from '@/features/wallet/types/wallet';
 import type { SavedNoteRecord, GenerationStatus } from '@/features/note-rendering/types/note';
@@ -96,6 +100,7 @@ export async function fetchSavedNotes(uid: string): Promise<SavedNoteRecord[]> {
       imageUrl: typeof data.imageUrl === 'string' ? data.imageUrl : null,
       imageWidth: typeof data.imageWidth === 'number' ? data.imageWidth : null,
       imageHeight: typeof data.imageHeight === 'number' ? data.imageHeight : null,
+      imageFormat: data.imageFormat === 'jpeg' ? 'jpeg' : 'png',
       tokenCost: typeof data.tokenCost === 'number' ? data.tokenCost : 1,
       createdAt: toDateFromUnknown(data.createdAt),
       completedAt: toDateFromUnknown(data.completedAt),
@@ -107,5 +112,23 @@ export async function fetchSavedNotes(uid: string): Promise<SavedNoteRecord[]> {
 export async function deleteSavedNoteRecord(uid: string, generationId: string): Promise<void> {
   const db = getFirebaseDb();
   if (!db) return;
-  await deleteDoc(doc(db, 'users', uid, 'generations', generationId));
+  const noteRef = doc(db, 'users', uid, 'generations', generationId);
+  const noteSnapshot = await getDoc(noteRef);
+  const storagePath = noteSnapshot.data()?.storagePath;
+
+  if (typeof storagePath === 'string' && storagePath.startsWith(`users/${uid}/notes/`)) {
+    const storage = getFirebaseStorage();
+    if (!storage) {
+      throw new Error('Firebase Storage is not configured, so the saved image could not be removed.');
+    }
+    try {
+      await deleteObject(ref(storage, storagePath));
+    } catch (error) {
+      if (!(error instanceof FirebaseError) || error.code !== 'storage/object-not-found') {
+        throw error;
+      }
+    }
+  }
+
+  await deleteDoc(noteRef);
 }

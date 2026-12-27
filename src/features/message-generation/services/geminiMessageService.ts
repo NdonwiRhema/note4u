@@ -1,5 +1,3 @@
-import { getGenerativeModel } from 'firebase/ai';
-import { getFirebaseAi } from '@/lib/ai/firebaseAi';
 import { envConfig } from '@/lib/config/env';
 import { APP_ERROR_CODES, AppError } from '@/lib/constants/errorCodes';
 import { MESSAGE_GENERATION_CONFIG } from '@/features/message-generation/config/modelConfig';
@@ -60,33 +58,6 @@ export function classifyAiError(error: unknown): AppError {
   const rawMessage = error instanceof Error ? error.message : String(error);
   const text = rawMessage.toLowerCase();
 
-  // Check permission / API enablement / App Check errors BEFORE rate limits,
-  // because URLs like ":generateContent" contain the substring "rate".
-  if (text.includes('app check') || text.includes('appcheck')) {
-    return new AppError(
-      APP_ERROR_CODES.AI_UNAVAILABLE,
-      'App verification prevented message drafting. Refresh the page and confirm App Check settings in Firebase Console.',
-      { retryable: false },
-    );
-  }
-  if (
-    /\b403\b/.test(text) ||
-    text.includes('forbidden') ||
-    text.includes('permission_denied') ||
-    text.includes('has not been used') ||
-    text.includes('is disabled') ||
-    text.includes('api_key_invalid') ||
-    text.includes('requests to this api')
-  ) {
-    const projectLabel = envConfig.firebase.projectId
-      ? ` for project "${envConfig.firebase.projectId}"`
-      : '';
-    return new AppError(
-      APP_ERROR_CODES.AI_UNAVAILABLE,
-      `Firebase AI Logic returned 403 Forbidden. Enable AI Logic (Gemini Developer API) in the Firebase Console${projectLabel}, and check API key referrer restrictions if enabled.`,
-      { retryable: false },
-    );
-  }
   if (
     /\b429\b/.test(text) ||
     /\bquota\b/.test(text) ||
@@ -100,11 +71,19 @@ export function classifyAiError(error: unknown): AppError {
       { retryable: true },
     );
   }
+  if (/\b(400|401|403|404)\b/.test(text) || text.includes('api key')) {
+    return new AppError(
+      APP_ERROR_CODES.AI_UNAVAILABLE,
+      'The Gemini API rejected the request. Check that the Google AI Studio key is valid, the model is available, and the key restrictions allow this site.',
+      { retryable: false },
+    );
+  }
   if (
     text.includes('failed to fetch') ||
     text.includes('networkerror') ||
     text.includes('offline') ||
-    text.includes('err_internet')
+    text.includes('err_internet') ||
+    (error instanceof Error && error.name === 'AbortError')
   ) {
     return new AppError(
       APP_ERROR_CODES.NETWORK_ERROR,
@@ -119,38 +98,99 @@ export function classifyAiError(error: unknown): AppError {
   );
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function extractCandidateText(payload: unknown): string {
+  if (!isRecord(payload) || !Array.isArray(payload.candidates)) return '';
+  const firstCandidate = payload.candidates[0];
+  if (!isRecord(firstCandidate) || !isRecord(firstCandidate.content)) return '';
+  if (!Array.isArray(firstCandidate.content.parts)) return '';
+
+  return firstCandidate.content.parts
+    .map((part) =>
+      isRecord(part) && part.thought !== true && typeof part.text === 'string' ? part.text : '',
+    )
+    .filter(Boolean)
+    .join('\n');
+}
+
+async function requestGeminiContent(prompt: string): Promise<string> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 60_000);
+  let response: Response;
+  try {
+    response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MESSAGE_GENERATION_CONFIG.model)}:generateContent`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': envConfig.geminiApiKey,
+        },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: SYSTEM_MESSAGE_WRITING_INSTRUCTION }],
+          },
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: {
+            maxOutputTokens: MESSAGE_GENERATION_CONFIG.maxOutputTokens,
+            responseMimeType: 'application/json',
+          },
+        }),
+        signal: controller.signal,
+      },
+    );
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
+  if (!response.ok) {
+    throw new Error(`Gemini API request failed with status ${response.status}.`);
+  }
+
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new AppError(
+      APP_ERROR_CODES.AI_INVALID_RESPONSE,
+      'We received an unexpected response from Gemini. Please try again.',
+      { retryable: true },
+    );
+  }
+
+  const text = extractCandidateText(payload);
+  if (!text.trim()) {
+    throw new AppError(
+      APP_ERROR_CODES.AI_EMPTY_RESPONSE,
+      'Gemini returned an empty response. Please try again.',
+      { retryable: true },
+    );
+  }
+  return text;
+}
+
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export async function generateMessageOptions(input: MessageGenerationInput): Promise<MessageGenerationResult> {
-  const ai = getFirebaseAi();
-  if (!ai) {
+  if (!envConfig.geminiApiKey) {
     throw new AppError(
       APP_ERROR_CODES.CONFIG_MISSING,
-      'Firebase AI Logic is not configured yet. Add your public Firebase keys to .env and enable Firebase AI Logic in the console.',
+      'Gemini is not configured. Add VITE_GEMINI_API_KEY to your local environment.',
       { retryable: false },
     );
   }
-
-  const model = getGenerativeModel(ai, {
-    model: MESSAGE_GENERATION_CONFIG.model,
-    systemInstruction: SYSTEM_MESSAGE_WRITING_INSTRUCTION,
-    generationConfig: {
-      temperature: MESSAGE_GENERATION_CONFIG.temperature,
-      topP: MESSAGE_GENERATION_CONFIG.topP,
-      maxOutputTokens: MESSAGE_GENERATION_CONFIG.maxOutputTokens,
-      responseMimeType: 'application/json',
-    },
-  });
 
   const prompt = buildMessageGenerationPrompt(input);
   let lastError: AppError | null = null;
 
   for (let attempt = 0; attempt <= MESSAGE_GENERATION_CONFIG.maxRetries; attempt += 1) {
     try {
-      const result = await model.generateContent(prompt);
-      const rawText = result.response.text();
+      const rawText = await requestGeminiContent(prompt);
       const options = parseAndValidateMessageOptions(rawText);
       return {
         options,

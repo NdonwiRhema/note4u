@@ -1,10 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildMessageGenerationPrompt, SYSTEM_MESSAGE_WRITING_INSTRUCTION, } from '@/features/message-generation/prompts/messageGenerationPrompt';
 import {
   classifyAiError,
+  generateMessageOptions,
   parseAndValidateMessageOptions,
 } from '@/features/message-generation/services/geminiMessageService';
 import { APP_ERROR_CODES, AppError } from '@/lib/constants/errorCodes';
+
+vi.mock('@/lib/config/env', () => ({
+  envConfig: { geminiApiKey: 'test-google-ai-studio-key', geminiModelOverride: null },
+}));
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('message generation prompt & schema validation', () => {
   it('includes core honesty instructions and sender intention without inventing facts', () => {
@@ -73,20 +80,80 @@ describe('message generation prompt & schema validation', () => {
     ).toThrow(AppError);
   });
 
-  it('classifies 403 generateContent errors as non-retryable unavailable (not rate limit)', () => {
+  it('classifies direct Gemini API permission errors as non-retryable', () => {
     const err = classifyAiError(
-      new Error(
-        'Error fetching from https://firebasevertexai.googleapis.com/v1beta/projects/high-demo-simulation/models/gemini-2.5-flash:generateContent: [403 Forbidden] Firebase AI Logic API has not been used.',
-      ),
+      new Error('Gemini API request failed with status 403.'),
     );
     expect(err.code).toBe(APP_ERROR_CODES.AI_UNAVAILABLE);
     expect(err.retryable).toBe(false);
-    expect(err.message).toContain('403 Forbidden');
+    expect(err.message).toContain('Google AI Studio key');
+  });
+
+  it('classifies direct Gemini API authentication errors as non-retryable', () => {
+    const err = classifyAiError(new Error('Gemini API request failed with status 401.'));
+    expect(err.code).toBe(APP_ERROR_CODES.AI_UNAVAILABLE);
+    expect(err.retryable).toBe(false);
+    expect(err.message).toContain('key restrictions');
   });
 
   it('classifies 429 rate-limit errors as retryable AI_RATE_LIMIT', () => {
     const err = classifyAiError(new Error('[429 Too Many Requests] quota exceeded'));
     expect(err.code).toBe(APP_ERROR_CODES.AI_RATE_LIMIT);
     expect(err.retryable).toBe(true);
+  });
+
+  it('calls the Gemini Developer API REST endpoint directly with the browser key', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      options: [
+                        {
+                          id: 'opt-1',
+                          toneLabel: 'Gentle and heartfelt',
+                          salutation: null,
+                          body: 'I hope this year gives you more quiet moments to feel proud of how far you have come.',
+                          closing: null,
+                          signOff: null,
+                        },
+                        {
+                          id: 'opt-2',
+                          toneLabel: 'Short and powerful',
+                          salutation: null,
+                          body: 'May the year ahead bring you steadier days and reasons to believe in yourself.',
+                          closing: null,
+                          signOff: null,
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await generateMessageOptions({
+      themeId: 'peace',
+      intention: 'Wishing you a calmer year.',
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent'),
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'x-goog-api-key': 'test-google-ai-studio-key' }),
+      }),
+    );
+    expect(result.options).toHaveLength(2);
   });
 });

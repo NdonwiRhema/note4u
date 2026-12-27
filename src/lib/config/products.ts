@@ -32,7 +32,7 @@ export const PRODUCT_CATALOG: readonly ProductCatalogItem[] = [
     productType: 'one_time',
     grantCadence: 'once',
     tokenGrantLabel: '50 note credits per purchase',
-    displayPriceLabel: '$10 / €10 / £10',
+    displayPriceLabel: '$10 ',
     regionalPriceLabel: '₹149 in India · currency localized at checkout',
     currency: 'USD/EUR/GBP/INR',
     isPlaceholderPricing: false,

@@ -2,12 +2,11 @@
 
 ## 1. Centralized Configuration
 
-- **Client message generation** (`firebase/ai`): `src/features/message-generation/config/modelConfig.ts`
+- **Direct Gemini REST client configuration**: `src/features/message-generation/config/modelConfig.ts`
 - **Prompt builder**: `src/features/message-generation/prompts/messageGenerationPrompt.ts`
 - **Zod output schema**: `src/features/message-generation/schemas/messageOptionsSchema.ts`
-- **Server background image generation**: `functions/src/config/models.ts`
 
-Never embed prompts, temperature values, or model IDs directly inside React components.
+Never embed prompts or model IDs directly inside React components.
 
 ---
 
@@ -52,8 +51,6 @@ Invalid or empty responses fail safely and trigger a retryable UI state without 
 
 ---
 
-## 4. Background Image Prompt (Server-Side Only)
+## 4. Note Image Export
 
-The server-side Gemini image generator **never** renders the message text. It only requests a clean blank sheet of warm ivory cotton paper resting centered on a polished dark walnut surface, with visible wood margin on all four edges, sharp paper edges, natural contact shadow, warm soft lighting, and **zero props** (no pen, candle, hand, envelope, flowers, wax seal, or accessories).
-
-If the server-side image model is unavailable or unconfigured (e.g. missing `GEMINI_API_KEY` in local dev), `noteBackgroundService` transparently falls back to the bundled approved blank template (`functions/assets/blank-note-paper.png`).
+The browser exports the live note preview as a 1600×1600 PNG or JPEG after the handwriting fonts load. No image model or server-side composition is used. The export preserves the exact user-approved text shown in the preview.
